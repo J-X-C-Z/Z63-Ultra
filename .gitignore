@@ -1,0 +1,9 @@
+build/
+out/
+*.o
+*.nlb
+*.NLB
+*.wlm
+*.zplugin
+MANIFEST
+.DS_Store

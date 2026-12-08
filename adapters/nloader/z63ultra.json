@@ -1,0 +1,8 @@
+{
+  "id": "z63ultra",
+  "kind": "foreground",
+  "display_name": "Z63-Ultra",
+  "file": "APPS/Z63ULTRA.NLB",
+  "min_abi": 5,
+  "models": "z6iii/2.00"
+}
