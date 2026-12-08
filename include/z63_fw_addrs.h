@@ -22,7 +22,8 @@
   #define Z63_VA_QUAL_EFF_SUB        0x40EC1384ULL
   #define Z63_VA_QUAL_EFF_CCMP       0x40EC138CULL
 
-  /* Gyro / Video filename / 90 kHz PTS */
+  /* Gyro / e-VR msg10 / Video filename / 90 kHz PTS */
+  #define Z63_VA_EVR_MSG10           0x41025120ULL
   #define Z63_VA_DCF_NAME_ENTRY      0x408BC128ULL
   #define Z63_VA_DCF_DIR_WRAP        0x408BCB44ULL
   #define Z63_VA_PTS_ACCUM           0x40C461C8ULL
@@ -43,7 +44,8 @@
   #define Z63_VA_QUAL_EFF_SUB        0x40EC13ACULL
   #define Z63_VA_QUAL_EFF_CCMP       0x40EC13B4ULL
 
-  /* Gyro / Video filename / 90 kHz PTS */
+  /* Gyro / e-VR msg10 / Video filename / 90 kHz PTS */
+  #define Z63_VA_EVR_MSG10           0x4102533CULL
   #define Z63_VA_DCF_NAME_ENTRY      0x408BC474ULL
   #define Z63_VA_DCF_DIR_WRAP        0x408BCE90ULL
   #define Z63_VA_PTS_ACCUM           0x40C461C8ULL
