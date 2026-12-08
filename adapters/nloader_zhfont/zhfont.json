@@ -1,0 +1,9 @@
+{
+  "id": "zhfont",
+  "kind": "foreground",
+  "display_name": "ZH Font Loader",
+  "file": "APPS/ZHFONT.NLB",
+  "min_abi": 5,
+  "abi_version": 5,
+  "models": "z6iii/2.01"
+}

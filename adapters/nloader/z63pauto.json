@@ -1,0 +1,9 @@
+{
+  "id": "z63pauto",
+  "kind": "resource_extension",
+  "display_name": "z63patch Auto C2.01",
+  "file": "APPS/Z63PAUTO.NLB",
+  "min_abi": 5,
+  "abi_version": 5,
+  "models": "z6iii/2.01"
+}
