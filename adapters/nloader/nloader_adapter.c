@@ -20,6 +20,8 @@ static char g_cap_gcsv_buf[4096];
 static char g_cap_ibis_buf[4096];
 static uint32_t g_cap_samples; /* rows popped from the ring in this capture */
 static uint32_t g_cap_werr;    /* failed/short fs_write calls in this capture */
+static int      g_cap_have_t0;
+static uint64_t g_cap_t0;
 
 #if Z63_UI_ZH
 static void auto_enable_zh_font(const struct nlr_api *api)
@@ -198,12 +200,18 @@ static void flush_ring(z63_gcsv_writer_t *wg, z63_gcsv_writer_t *wi)
     char line[192];
     z63_evr_sample_t s;
     while (z63_gyro_ring_pop(&g_ring, &s) > 0) {
-        int n1 = z63_gcsv_format_sample(line, sizeof(line), &s);
+        int n1, n2;
+        if (!g_cap_have_t0) {
+            g_cap_t0 = s.ts_ticks;
+            g_cap_have_t0 = 1;
+        }
+        s.ts_ticks = (s.ts_ticks >= g_cap_t0) ? (s.ts_ticks - g_cap_t0) : 0ULL;
+        n1 = z63_gcsv_format_sample(line, sizeof(line), &s);
         g_cap_samples++;
         if (wg && n1 > 0)
             (void)z63_gcsv_writer_write(wg, line, (uint32_t)n1);
         if (wi) {
-            int n2 = z63_ibis_format_sample(line, sizeof(line), &s);
+            n2 = z63_ibis_format_sample(line, sizeof(line), &s);
             if (n2 > 0)
                 (void)z63_gcsv_writer_write(wi, line, (uint32_t)n2);
         }
@@ -267,6 +275,8 @@ static int run_gyro_capture(const struct nlr_api *api, const z63_platform_t *pla
     z63_gyro_ring_init(&g_ring);
     g_cap_samples = 0u;
     g_cap_werr = 0u;
+    g_cap_have_t0 = 0;
+    g_cap_t0 = 0ULL;
 
     if (plat->fs_open && plat->fs_write) {
         wcg.fd = plat->fs_open("Z63ULTRA.GCSV", Z63_FS_WRITE);
@@ -492,17 +502,28 @@ static int run_gyro_submenu(const struct nlr_api *api, const z63_platform_t *pla
             (void)str_append(status_line, sizeof(status_line), sp, bg->active_stem);
         } else {
             uint32_t clips = __atomic_load_n(&bg->clips_done, __ATOMIC_RELAXED);
+            uint32_t rows  = __atomic_load_n(&bg->cur_rows, __ATOMIC_RELAXED);
+            uint32_t werr  = __atomic_load_n(&bg->cur_werr, __ATOMIC_RELAXED);
             int in_dcim = __atomic_load_n(&bg->saved_in_dcim, __ATOMIC_ACQUIRE) ? 1 : 0;
 #if Z63_UI_ZH
             sp = str_append(status_line, sizeof(status_line), 0u,
-                            bg_on ? "后台待机: 已录 " : "后台已关闭: 已录 ");
+                            bg_on ? "后台待机: " : "后台关闭: ");
             sp = append_dec32(status_line, sizeof(status_line), sp, clips);
-            (void)str_append(status_line, sizeof(status_line), sp, in_dcim ? " 段 [DCIM]" : " 段");
+            sp = str_append(status_line, sizeof(status_line), sp, "段/");
+            sp = append_dec32(status_line, sizeof(status_line), sp, rows);
+            sp = str_append(status_line, sizeof(status_line), sp, "点");
+            if (werr > 0u)
+                (void)str_append(status_line, sizeof(status_line), sp, "[写错]");
+            else if (in_dcim)
+                (void)str_append(status_line, sizeof(status_line), sp, "[DCIM]");
 #else
             sp = str_append(status_line, sizeof(status_line), 0u,
                             bg_on ? "BG Armed (" : "BG OFF (");
             sp = append_dec32(status_line, sizeof(status_line), sp, clips);
-            (void)str_append(status_line, sizeof(status_line), sp, in_dcim ? " DCIM)" : " clips)");
+            sp = str_append(status_line, sizeof(status_line), sp, "c/");
+            sp = append_dec32(status_line, sizeof(status_line), sp, rows);
+            (void)str_append(status_line, sizeof(status_line), sp,
+                             werr ? "r ERR)" : (in_dcim ? "r DCIM)" : "r)"));
 #endif
         }
 
@@ -1248,7 +1269,7 @@ static void do_disarm_all(const struct nlr_api *api, z63_platform_t *plat,
         if (r < 0 && live_rc == 0)
             live_rc = r;
     }
-    if (qm_state == 1) {
+    if (qm_state == 1 || qm_state == 2) {
         int r = z63_quality_unlock_apply_io(&plat->mem, 0);
         if (r < 0 && live_rc == 0)
             live_rc = r;
@@ -2404,15 +2425,22 @@ static int run_precap_submenu(const struct nlr_api *api, z63_platform_t *plat,
                     show_caution(api, plat, l_qerr);
             }
         } else if (sel == 3) {
-            if (qm_state < 0) {
-                show_caution(api, plat, l_qunl_err);
+            int qurc = (qm_state < 0) ? qm_state : z63_quality_unlock_apply_io(&plat->mem, qm_on ? 0 : 1);
+            z63p_nl_write_stat(api, "Z63STAT.TXT", 20 + sel, qurc, &st);
+            if (qurc == 0) {
+                save_live_cfg_snapshot(api, &plat->mem);
             } else {
-                int qurc = z63_quality_unlock_apply_io(&plat->mem, qm_on ? 0 : 1);
-                z63p_nl_write_stat(api, "Z63STAT.TXT", 20 + sel, qurc, &st);
-                if (qurc == 0)
-                    save_live_cfg_snapshot(api, &plat->mem);
-                else
-                    show_caution(api, plat, l_qunl_err);
+                char msg[96];
+                size_t p = str_append(msg, sizeof(msg), 0u, l_qunl_err);
+                p = str_append(msg, sizeof(msg), p, " (");
+                if (qurc < 0) {
+                    p = str_append(msg, sizeof(msg), p, "-");
+                    p = append_dec32(msg, sizeof(msg), p, (uint32_t)(-qurc));
+                } else {
+                    p = append_dec32(msg, sizeof(msg), p, (uint32_t)qurc);
+                }
+                (void)str_append(msg, sizeof(msg), p, ")");
+                show_caution(api, plat, msg);
             }
         } else if (sel == 4) {
             do_apply_z63patch(api, plat, cfg, 26);

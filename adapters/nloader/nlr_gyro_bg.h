@@ -27,6 +27,7 @@ typedef struct z63_gyro_bg {
     volatile uint32_t clips_done;      /* completed clip count since boot */
     volatile uint32_t cur_rows;        /* rows flushed in current/last clip */
     volatile uint32_t cur_werr;        /* write errors in current/last clip */
+    volatile uint32_t cur_drop;        /* ring drops in current/last clip */
     volatile uint32_t stem_seq;        /* seqlock counter: odd = write in progress */
     volatile uint32_t saved_in_dcim;   /* 1 if last/current .GCSV opened beside video in DCIM */
     uint64_t pending_tick;             /* cntvct tick when pending_stem was captured */

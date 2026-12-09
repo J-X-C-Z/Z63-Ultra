@@ -179,6 +179,10 @@ int main(void)
     write_u32_raw(&fw, Z63_VA_IMENU_Q_DETAIL,      0x97FBF899U);
     write_u32_raw(&fw, Z63_VA_IMENU_Q_STYLE,       0x97FBF6CAU);
     write_u32_raw(&fw, Z63_VA_IMENU_Q_TILE_ICON,   0x97FB23D9U);
+    write_u32_raw(&fw, Z63_VA_QMENU_ICON_READ,     0x97FC0580U);
+    write_u32_raw(&fw, Z63_VA_VIEW_Q_READ_A,       0x97FC4741U);
+    write_u32_raw(&fw, Z63_VA_VIEW_Q_READ_B,       0x97FC4705U);
+    write_u32_raw(&fw, Z63_VA_UI_BATCH_GET_BL,     0x97FFC486U);
 
     /* 1. Peaking unlock (#16) */
     assert(z63_peaking_unlock_detect_io(&io) == 0);
@@ -195,7 +199,7 @@ int main(void)
     assert(z63_peaking_unlock_apply_io(&io, 1) == -1);
     write_u32_raw(&fw, Z63_VA_PEAKING_SHOW_W1, 0x2A1F03E1U);
 
-    /* 1b. Image-quality menu & i-menu unlock (#18): 20 BL sites -> mov w0, wzr */
+    /* 1b. Image-quality menu & i-menu unlock (#18): 20 BL sites -> mov w0, wzr + 4 display BLs -> cave */
     assert(z63_quality_unlock_detect_io(&io) == 0);
     assert(z63_quality_unlock_apply_io(&io, 1) == 0);
     assert(z63_quality_unlock_detect_io(&io) == 1);
@@ -207,10 +211,15 @@ int main(void)
     assert(mock_read32(&fw, Z63_VA_IMENU_Q_OPEN)       == 0x2A1F03E0U);
     assert(mock_read32(&fw, Z63_VA_IMENU_Q_STRIP)      == 0x2A1F03E0U);
     assert(mock_read32(&fw, Z63_VA_IMENU_Q_TILE_ICON)  == 0x2A1F03E0U);
-    /* display fix: getter veneer 0x403FFCD0 -> cave; cave starts with movz w16,#0x2403 */
-    assert(mock_read32(&fw, Z63_VA_GET_SETTING)          == a64_b(Z63_VA_GET_SETTING, Z63_VA_QUALITY_DISP_CAVE));
-    assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE)    == 0x52848070U);
-    assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE + 0x7CU) == 0u);
+    /* display fix: 0x403FFCD0 stays stock; 3 single BLs + 1 batch BL redirect to cave */
+    assert(mock_read32(&fw, Z63_VA_GET_SETTING)          == 0x14337CFBU);
+    assert(mock_read32(&fw, Z63_VA_QMENU_ICON_READ)      == a64_bl(Z63_VA_QMENU_ICON_READ, Z63_VA_QUALITY_DISP_CAVE));
+    assert(mock_read32(&fw, Z63_VA_VIEW_Q_READ_A)        == a64_bl(Z63_VA_VIEW_Q_READ_A, Z63_VA_QUALITY_DISP_CAVE));
+    assert(mock_read32(&fw, Z63_VA_VIEW_Q_READ_B)        == a64_bl(Z63_VA_VIEW_Q_READ_B, Z63_VA_QUALITY_DISP_CAVE));
+    assert(mock_read32(&fw, Z63_VA_UI_BATCH_GET_BL)      == a64_bl(Z63_VA_UI_BATCH_GET_BL, Z63_VA_QUALITY_DISP_CAVE + 0x80ULL));
+    assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE)    == 0xD10083FFU);
+    assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE + 0x80u) == 0xD100C3FFU);
+    assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE + 0x17Cu) == 0u);
     fw.patch32_calls = 0u;
     assert(z63_quality_unlock_apply_io(&io, 1) == 0);
     assert(fw.patch32_calls == 0u);
@@ -222,8 +231,16 @@ int main(void)
     assert(mock_read32(&fw, Z63_VA_QMENU_EVT_B)        == 0x97FC429EU);
     assert(mock_read32(&fw, Z63_VA_IMENU_Q_STRIP)      == 0x97FC1393U);
     assert(mock_read32(&fw, Z63_VA_IMENU_Q_TILE_ICON)  == 0x97FB23D9U);
-    assert(mock_read32(&fw, Z63_VA_GET_SETTING)          == 0x14337CFBU);
+    assert(mock_read32(&fw, Z63_VA_QMENU_ICON_READ)      == 0x97FC0580U);
+    assert(mock_read32(&fw, Z63_VA_UI_BATCH_GET_BL)      == 0x97FFC486U);
     assert(mock_read32(&fw, Z63_VA_QUALITY_DISP_CAVE)    == 0u);
+    /* legacy 20-site partial state (state == 2) upgrades cleanly to 1 and reverts cleanly to 0 */
+    write_u32_raw(&fw, Z63_VA_IMENU_Q_STRIP, 0x2A1F03E0U);
+    assert(z63_quality_unlock_detect_io(&io) == 2);
+    assert(z63_quality_unlock_apply_io(&io, 1) == 0);
+    assert(z63_quality_unlock_detect_io(&io) == 1);
+    assert(z63_quality_unlock_apply_io(&io, 0) == 0);
+    assert(z63_quality_unlock_detect_io(&io) == 0);
     /* foreign code in the cave -> refuse */
     write_u32_raw(&fw, Z63_VA_QUALITY_DISP_CAVE + 8u, 0xD503201FU);
     assert(z63_quality_unlock_detect_io(&io) == -1);

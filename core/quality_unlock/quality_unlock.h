@@ -15,13 +15,13 @@ extern "C" {
  * and i-menu only; capture pipeline callers and G11 pre-capture hooks stay stock).
  * Display fix (HSFC only): the setting service forces effective-quality key 0x2403 to a JPEG value, so
  * the i-menu tile icon and live-view info bar show FINE while 0x06000502 = RAW (capture is RAW via G11).
- * The UI getter veneer 0x403FFCD0 is redirected to a 0x80-byte cave at Z63_VA_QUALITY_DISP_CAVE that
- * returns 3 (RAW) for key 0x2403 iff HSFC predicate 0x403BDD94 is true and 0x06000502 == 1; all other
- * keys / states tail-call the stock getter 0x410DF0BC unchanged.
- *   detect: 0 = stock, 1 = unlocked, -1 = foreign words / invalid io (mixed -> -1)
- *   apply : enable != 0 unlock, enable == 0 restore stock; 0 on success, -1 / negative io error
+ * Keeps 0x403FFCD0 stock and hooks the UI-only 0x2403 reads (3 single-key BLs + UI batch getter 0x406E8978)
+ * into a 0x180-byte cave at Z63_VA_QUALITY_DISP_CAVE that returns 3 (RAW) for 0x2403 iff HSFC predicate
+ * 0x403BDD94 is true and 0x06000502 == 1.
+ *   detect: 0 = stock, 1 = unlocked, 2 = clean mixed/partial (upgradeable & revertible), -1 = foreign / invalid io
+ *   apply : enable != 0 unlock/upgrade, enable == 0 restore stock; 0 on success, -1 / negative io error
  */
-#define Z63_QUALITY_DISP_CAVE_SIZE 0x80u
+#define Z63_QUALITY_DISP_CAVE_SIZE 0x180u
 
 int z63_quality_unlock_detect_io(const z63_mem_io_t *io);
 int z63_quality_unlock_apply_io(const z63_mem_io_t *io, int enable);

@@ -16,6 +16,8 @@
 /* Gyro / e-VR msg10 / Video filename / 90 kHz PTS */
 #define Z63_VA_EVR_MSG10           0x4102533CULL
 #define Z63_VA_EVR_MSG10_CONT      0x41025340ULL
+#define Z63_VA_EVR_MSG10_OK        0x41025464ULL /* b #0x41025488 (0x14000009) after msg10 payload copied */
+#define Z63_VA_EVR_MSG10_OK_CONT   0x41025488ULL
 #define Z63_VA_DCF_NAME_ENTRY      0x408BC474ULL
 #define Z63_VA_DCF_DIR_WRAP        0x408BCE90ULL /* stp x30, x19, [sp, #-0x10]! (0xA9BF4FFE) */
 #define Z63_VA_DCF_DIR_CONT        0x408BCE94ULL
@@ -141,11 +143,16 @@
  * RAW / RAW+JPEG / JPEG). Each site is `bl 0x403BDD94`. */
 #define Z63_VA_HSFC_PRED_FN        0x403BDD94ULL
 /* Display fix: effective-quality key 0x2403 is forced to a JPEG value by the setting service in HSFC
- * modes, so UI readers (i-menu tile icon, live-view info bar) show FINE although 0x06000502 = RAW.
- * The UI getter veneer 0x403FFCD0 (stock: b 0x410DF0BC) is redirected to a cave that returns 3 (RAW)
- * for key 0x2403 when the HSFC predicate is true and 0x06000502 == 1. Everything else is untouched. */
-#define Z63_VA_GET_SETTING_IMPL    0x410DF0BCULL /* stock target of the 0x403FFCD0 veneer */
-#define Z63_VA_QUALITY_DISP_CAVE   0x416F5800ULL /* 0x80 B cave, after UTF-8 decoder cave (0x416F5300..) */
+ * modes, so UI readers (i-menu tile icon, live-view info bar) show FINE while 0x06000502 = RAW.
+ * Keep 0x403FFCD0 stock (preserves z63_setting_verify_c201_io) and hook the specific UI 0x2403 paths:
+ *   - QMENU_ICON & UI view helpers (0x404FE6D0 / 0x404EDFCC / 0x404EE0BC): bl 0x403FFCD0 -> bl cave_single
+ *   - UI batch prop fetcher (0x406E8978 inside 0x406E8974, called only via 0x4040A8F8): bl 0x406D9B90 -> bl cave_batch */
+#define Z63_VA_QMENU_ICON_READ     0x404FE6D0ULL /* bl 0x403FFCD0 (w0=0x2403) inside QMENU_ICON */
+#define Z63_VA_VIEW_Q_READ_A       0x404EDFCCULL /* bl 0x403FFCD0 (w0=0x2403) inside 0x404EDFA8 */
+#define Z63_VA_VIEW_Q_READ_B       0x404EE0BCULL /* bl 0x403FFCD0 (w0=0x2403) inside 0x404EE0A4 */
+#define Z63_VA_UI_BATCH_GET_BL     0x406E8978ULL /* bl 0x406D9B90 inside 0x406E8974 (only 0x4040A8F8) */
+#define Z63_VA_BATCH_GET_FN        0x406D9B90ULL /* stock batch getter veneer -> 0x41003D9C */
+#define Z63_VA_QUALITY_DISP_CAVE   0x416F5800ULL /* 0x180 B cave, after UTF-8 decoder cave (0x416F5300..) */
 #define Z63_VA_QMENU_GET           0x40500EC8ULL /* quality getter -> menu/global index */
 #define Z63_VA_QMENU_SET           0x405057F0ULL /* quality setter (menu item step/commit) */
 #define Z63_VA_QMENU_ICON          0x404FE6DCULL /* quality descriptor icon getter */

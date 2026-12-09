@@ -56,6 +56,23 @@ try {
     & (Join-Path $TestDir "test_gcsv.exe")
     if ($LASTEXITCODE -ne 0) { throw "test_gcsv failed" }
 
+    $NLoaderSdk = Join-Path (Split-Path $Repo -Parent) "NLoader\sdk"
+    if (Test-Path (Join-Path $NLoaderSdk "nlr.h")) {
+        $GyroBgFlags = $CFlags + @(
+            "-I", $NLoaderSdk,
+            "-I", (Join-Path $Repo "core\gyro_gcsv"),
+            "-I", (Join-Path $Repo "core\z63patch_c201"),
+            "-I", (Join-Path $Repo "adapters\nloader")
+        )
+        & $Clang @GyroBgFlags (Join-Path $Repo "tests\test_gyro_bg.c") `
+            (Join-Path $Repo "adapters\nloader\nlr_gyro_bg.c") `
+            (Join-Path $Repo "core\gyro_gcsv\gcsv.c") `
+            -o (Join-Path $TestDir "test_gyro_bg.exe")
+        if ($LASTEXITCODE -ne 0) { throw "compile test_gyro_bg failed" }
+        & (Join-Path $TestDir "test_gyro_bg.exe")
+        if ($LASTEXITCODE -ne 0) { throw "test_gyro_bg failed" }
+    }
+
     & $Clang @CFlags (Join-Path $Repo "tests\test_z63patch_c201.c") (Join-Path $Repo "core\z63patch_c201\z63patch_c201.c") -o (Join-Path $TestDir "test_z63patch_c201.exe")
     if ($LASTEXITCODE -ne 0) { throw "compile test_z63patch_c201 failed" }
     & (Join-Path $TestDir "test_z63patch_c201.exe") $OutC201Bin

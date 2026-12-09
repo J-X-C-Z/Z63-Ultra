@@ -3,8 +3,9 @@
 #include "z63_fw_addrs.h"
 #include "z63_a64_emit.h"
 
-#define EVR_MSG10_STOCK_WORD 0xF81C0FFEU
-#define EVR_MSG10_CAVE_BYTES 0x100u
+#define EVR_MSG10_STOCK_WORD    0xF81C0FFEU
+#define EVR_MSG10_OK_STOCK_WORD 0x14000009U /* b #0x41025488 */
+#define EVR_MSG10_CAVE_BYTES    0x100u
 #define DCF_DIR_STOCK_WORD   0xA9BF4FFEU /* stp x30, x19, [sp, #-0x10]! */
 #define DCF_NAME_CAVE_BYTES  0x100u
 
@@ -86,15 +87,16 @@ int z63p_evr_trampoline_install(const z63_mem_io_t *io, z63_evr_cb_t cb)
 {
     uint8_t cave[EVR_MSG10_CAVE_BYTES];
     uint32_t w[64];
-    a64_buf_t b, bt;
-    uint32_t idx_mov30, i;
-    uint64_t post_ret_va;
+    a64_buf_t b;
+    uint32_t i;
     int all_zero = 0;
     int32_t rc;
 
     if (!io || !cb || !io->read32 || !io->patch32 || !io->patch_block)
         return -NLR_API_ENOSYS;
-    if (io->read32(io->ctx, Z63_VA_EVR_MSG10) != EVR_MSG10_STOCK_WORD)
+    /* Verify both function prologue and post-msg10-copy branch site before patching. */
+    if (io->read32(io->ctx, Z63_VA_EVR_MSG10) != EVR_MSG10_STOCK_WORD ||
+        io->read32(io->ctx, Z63_VA_EVR_MSG10_OK) != EVR_MSG10_OK_STOCK_WORD)
         return -1;
 
     for (i = 0u; i < EVR_MSG10_CAVE_BYTES; i++)
@@ -104,35 +106,29 @@ int z63p_evr_trampoline_install(const z63_mem_io_t *io, z63_evr_cb_t cb)
         return -1;
     }
 
+    /*
+     * Fire strictly at Z63_VA_EVR_MSG10_OK (0x41025464) after msg10 succeeded and wrote
+     * evr_obj +0x1210..+0x121A / +0x1200 (skipping stale reads on error/unready paths).
+     * Registers at 0x41025464: x21 = oscom, w20 = mode, x19 = evr_obj.
+     */
     a64_init_buf(&b, w, Z63_VA_EVR_MSG10_CAVE);
-    a64_emit(&b, a64_sub_imm(31u, 31u, 0x30u, 1u));
-    a64_emit(&b, a64_stp_off(29u, 30u, 31u, 0x00));
-    a64_emit(&b, a64_stp_off(0u, 1u, 31u, 0x10));
-    a64_emit(&b, a64_str_x(2u, 31u, 0x20u));
-    idx_mov30 = b.n;
-    b.n += 4u;
-    a64_emit(&b, EVR_MSG10_STOCK_WORD);
-    a64_emit_b(&b, Z63_VA_EVR_MSG10_CONT);
-    post_ret_va = a64_pc(&b);
-
-    a64_init_buf(&bt, w + idx_mov30,
-                 Z63_VA_EVR_MSG10_CAVE + (uint64_t)idx_mov30 * 4ULL);
-    a64_buf_mov64(&bt, 30u, post_ret_va);
-
-    a64_emit(&b, a64_ldp_off(0u, 1u, 31u, 0x10));
-    a64_emit(&b, a64_ldr_x(2u, 31u, 0x20u));
+    a64_emit(&b, a64_sub_imm(31u, 31u, 0x10u, 1u));
+    a64_emit(&b, a64_str_x(30u, 31u, 0x00u));
+    a64_emit(&b, 0xAA1503E0U); /* mov x0, x21 */
+    a64_emit(&b, 0x2A1403E1U); /* mov w1, w20 */
+    a64_emit(&b, 0xAA1303E2U); /* mov x2, x19 */
     a64_buf_mov64(&b, 16u, (uint64_t)(uintptr_t)cb);
     a64_emit(&b, 0xD63F0200U); /* blr x16 */
-    a64_emit(&b, a64_ldp_off(29u, 30u, 31u, 0x00));
-    a64_emit(&b, a64_add_imm(31u, 31u, 0x30u, 1u));
-    a64_emit(&b, Z63_A64_RET);
+    a64_emit(&b, a64_ldr_x(30u, 31u, 0x00u));
+    a64_emit(&b, a64_add_imm(31u, 31u, 0x10u, 1u));
+    a64_emit_b(&b, Z63_VA_EVR_MSG10_OK_CONT);
     a64_flush_buf(&b, cave, 0u);
 
     rc = io->patch_block(io->ctx, Z63_VA_EVR_MSG10_CAVE, cave, EVR_MSG10_CAVE_BYTES);
     if (rc != 0)
         return (int)rc;
-    rc = io->patch32(io->ctx, Z63_VA_EVR_MSG10,
-                     a64_b(Z63_VA_EVR_MSG10, Z63_VA_EVR_MSG10_CAVE));
+    rc = io->patch32(io->ctx, Z63_VA_EVR_MSG10_OK,
+                     a64_b(Z63_VA_EVR_MSG10_OK, Z63_VA_EVR_MSG10_CAVE));
     if (rc != 0) {
         (void)z63_a64_zero_range(io, Z63_VA_EVR_MSG10_CAVE, EVR_MSG10_CAVE_BYTES);
         return (int)rc;
@@ -144,7 +140,7 @@ void z63p_evr_trampoline_remove(const z63_mem_io_t *io, const struct nlr_api *ap
 {
     if (!io || !io->patch32)
         return;
-    (void)io->patch32(io->ctx, Z63_VA_EVR_MSG10, EVR_MSG10_STOCK_WORD);
+    (void)io->patch32(io->ctx, Z63_VA_EVR_MSG10_OK, EVR_MSG10_OK_STOCK_WORD);
     if (api && api->sleep_ms)
         api->sleep_ms(80u);
     (void)z63_a64_zero_range(io, Z63_VA_EVR_MSG10_CAVE, EVR_MSG10_CAVE_BYTES);
@@ -428,12 +424,21 @@ static void format_fallback_stem(uint32_t idx, char out[16])
     out[8] = '\0';
 }
 
-static void drain_ring_to_writer(z63_gyro_bg_t *bg, z63_gcsv_writer_t *w, uint32_t *rows)
+static void drain_ring_to_writer(z63_gyro_bg_t *bg, z63_gcsv_writer_t *w, uint32_t *rows,
+                                 uint64_t min_tick, int *have_t0, uint64_t *t0_ticks)
 {
     char line[128];
     z63_evr_sample_t s;
     while (z63_gyro_ring_pop(&bg->ring, &s) > 0) {
-        int n = z63_gcsv_format_sample(line, sizeof(line), &s);
+        int n;
+        if (!*have_t0 && min_tick > 0ULL && s.ts_ticks < min_tick)
+            continue;
+        if (!*have_t0) {
+            *t0_ticks = s.ts_ticks;
+            *have_t0 = 1;
+        }
+        s.ts_ticks = (s.ts_ticks >= *t0_ticks) ? (s.ts_ticks - *t0_ticks) : 0ULL;
+        n = z63_gcsv_format_sample(line, sizeof(line), &s);
         (*rows)++;
         if (n > 0)
             (void)z63_gcsv_writer_write(w, line, (uint32_t)n);
@@ -475,6 +480,8 @@ static void gyro_bg_task(void *arg)
     uint32_t wait_ms = 0u;
     uint32_t fallback_idx = 1u;
     uint32_t clip_rows = 0u;
+    int have_t0 = 0;
+    uint64_t t0_ticks = 0ULL;
     char clip_dir[48];
     char clip_stem[16];
     uint64_t tick_hz;
@@ -497,15 +504,17 @@ static void gyro_bg_task(void *arg)
 
         if (!en || paused) {
             if (state == 2u && wctx.fd >= 0) {
-                drain_ring_to_writer(bg, &writer, &clip_rows);
+                drain_ring_to_writer(bg, &writer, &clip_rows, 0ULL, &have_t0, &t0_ticks);
                 (void)z63_gcsv_writer_flush(&writer);
                 bg_close_clip(&wctx);
                 __atomic_store_n(&bg->cur_rows, clip_rows, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->cur_werr, writer.errors, __ATOMIC_RELEASE);
+                __atomic_store_n(&bg->cur_drop, z63_gyro_ring_dropped(&bg->ring), __ATOMIC_RELEASE);
                 __atomic_fetch_add(&bg->clips_done, 1u, __ATOMIC_RELAXED);
             }
             __atomic_store_n(&bg->capturing, 0u, __ATOMIC_RELEASE);
             __atomic_store_n(&bg->recording, 0u, __ATOMIC_RELEASE);
+            __atomic_store_n(&bg->hook_err, 0u, __ATOMIC_RELEASE);
             state = 0u;
             if (__atomic_load_n(&bg->hooks_installed, __ATOMIC_ACQUIRE))
                 remove_bg_hooks(bg, &io);
@@ -532,11 +541,14 @@ static void gyro_bg_task(void *arg)
 
                 z63_gyro_ring_init(&bg->ring);
                 clip_rows = 0u;
+                have_t0 = 0;
+                t0_ticks = 0ULL;
                 wait_ms = 0u;
                 clip_dir[0] = '\0';
                 clip_stem[0] = '\0';
                 __atomic_store_n(&bg->cur_rows, 0u, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->cur_werr, 0u, __ATOMIC_RELEASE);
+                __atomic_store_n(&bg->cur_drop, 0u, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->capturing, 1u, __ATOMIC_RELEASE);
 
                 /* Pick up temp video path if DCF_DIR_WRAP ran right before rec_state latched. */
@@ -564,6 +576,7 @@ static void gyro_bg_task(void *arg)
             /* Wait until live recording (rec_state==2) so DCIM clip folder exists before creating sidecar. */
             if ((clip_stem[0] && rec_state == 2u) || wait_ms >= 1500u || rec_state == 0u) {
                 char hdr[256];
+                uint64_t live_min_tick = 0ULL;
                 int nh;
                 if (!clip_stem[0]) {
                     if (rec_state == 0u) {
@@ -572,6 +585,12 @@ static void gyro_bg_task(void *arg)
                         continue;
                     }
                     format_fallback_stem(fallback_idx++, clip_stem);
+                }
+                if (rec_state == 2u && tick_hz > 20ULL) {
+                    uint64_t now_live = z63p_gyro_read_cntvct();
+                    uint64_t pre_roll = tick_hz / 20ULL; /* keep up to 50 ms before rec_state==2 */
+                    if (now_live > pre_roll)
+                        live_min_tick = now_live - pre_roll;
                 }
                 open_clip_gcsv(&wctx, bg, clip_dir, clip_stem);
                 z63_gcsv_writer_init(&writer, bg->write_buf, (uint32_t)sizeof(bg->write_buf),
@@ -583,7 +602,7 @@ static void gyro_bg_task(void *arg)
                     if (nh <= 0 || z63_gcsv_writer_write(&writer, hdr, (uint32_t)nh) != 0)
                         writer.errors++;
                 }
-                drain_ring_to_writer(bg, &writer, &clip_rows);
+                drain_ring_to_writer(bg, &writer, &clip_rows, live_min_tick, &have_t0, &t0_ticks);
                 bg_copy_str(bg->active_stem, (uint32_t)sizeof(bg->active_stem), clip_stem);
                 __atomic_store_n(&bg->recording, 1u, __ATOMIC_RELEASE);
                 state = 2u;
@@ -592,19 +611,21 @@ static void gyro_bg_task(void *arg)
                 wait_ms += 10u;
             }
         } else {
-            drain_ring_to_writer(bg, &writer, &clip_rows);
+            drain_ring_to_writer(bg, &writer, &clip_rows, 0ULL, &have_t0, &t0_ticks);
             __atomic_store_n(&bg->cur_rows, clip_rows, __ATOMIC_RELEASE);
             __atomic_store_n(&bg->cur_werr, writer.errors, __ATOMIC_RELEASE);
+            __atomic_store_n(&bg->cur_drop, z63_gyro_ring_dropped(&bg->ring), __ATOMIC_RELEASE);
 
             if (rec_state == 0u) {
                 api->sleep_ms(60u);
-                drain_ring_to_writer(bg, &writer, &clip_rows);
+                __atomic_store_n(&bg->capturing, 0u, __ATOMIC_RELEASE);
+                drain_ring_to_writer(bg, &writer, &clip_rows, 0ULL, &have_t0, &t0_ticks);
                 (void)z63_gcsv_writer_flush(&writer);
                 bg_close_clip(&wctx);
-                __atomic_store_n(&bg->capturing, 0u, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->recording, 0u, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->cur_rows, clip_rows, __ATOMIC_RELEASE);
                 __atomic_store_n(&bg->cur_werr, writer.errors, __ATOMIC_RELEASE);
+                __atomic_store_n(&bg->cur_drop, z63_gyro_ring_dropped(&bg->ring), __ATOMIC_RELEASE);
                 __atomic_fetch_add(&bg->clips_done, 1u, __ATOMIC_RELAXED);
                 state = 0u;
             } else {
