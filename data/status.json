@@ -1,0 +1,511 @@
+{
+  "schema": "z63-ultra.public-status/v1",
+  "updated_at": "2026-12-18",
+  "target": {
+    "repository": "https://github.com/J-X-C-Z/Z63-Ultra",
+    "camera": "Nikon Z6III",
+    "firmware": "C2.01"
+  },
+  "legend": {
+    "commit_state": {
+      "published": "Commit is visible on the public repository origin.",
+      "local_branch": "Commit exists only on a local development branch; not integrated into public main.",
+      "local_worktree": "Uncommitted local worktree changes; not a published commit.",
+      "local_document": "Local planning or review document; not a code delivery.",
+      "reference": "Reference analysis material; not a Z63-Ultra deliverable."
+    },
+    "verification": {
+      "verified": "Recorded evidence covers the stated scope.",
+      "partial": "Some layers or steps have evidence; remaining scope is explicitly open.",
+      "unverified": "No sufficient evidence recorded for this scope.",
+      "not_applicable": "Not applicable to this item."
+    },
+    "boundary": "QEMU PASS* means private emulator checks only. It does not prove scanout pixels, real camera hardware, real sensor input, real recording output, or physical-card acceptance."
+  },
+  "items": [
+    {
+      "id": "z63-ultra-public-main",
+      "title": "Public NLoader plugin baseline",
+      "kind": "repository",
+      "repository": "J-X-C-Z/Z63-Ultra",
+      "url": "https://github.com/J-X-C-Z/Z63-Ultra",
+      "source_state": "published",
+      "branch": "main",
+      "commit": "b18b06162c18584d44be547bc7a67bd9ac7ab9cd",
+      "tag": "v0.1.0-c201@73f9c74aa09d60f9b71dcc40240e445828956326",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": false,
+      "summary": "Public source and docs for the Nikon Z6III C2.01 experimental NLoader plugin.",
+      "features": [
+        "NLoader plugin, autoload extension and C2.01 payload control path",
+        "Gyro and IBIS/VR sidecar export",
+        "Video encoding, monitoring, burst/quality, shooting presets and IPU model modules",
+        "Experimental HIF font loader"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Repository documentation records five host-test groups and build-time static checks; this documentation-only sync did not rebuild."
+        },
+        "qemu": {
+          "level": "partial",
+          "scope": "Only an early payload isolated-run record is documented; it does not cover the current full feature set."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical Nikon Z6III C2.01 menu, recording or font acceptance is recorded."
+        }
+      },
+      "todo": [
+        "Validate menus, recording and font display on physical Nikon Z6III C2.01 hardware.",
+        "Integrate future work only after separate review."
+      ]
+    },
+    {
+      "id": "z63-ultra-extension-gate",
+      "title": "Fenestra extension gate and native menu projection",
+      "kind": "feature",
+      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
+      "source_state": "local_branch",
+      "branch": "J-X-C-Z/feat-z6iii-c201-native",
+      "commit": "c892da7f1b4f3c8d89a7185d4300e5244a7503ad",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Adds a Fenestra master switch, extension catalog and native-menu projection adapter.",
+      "features": [
+        "Master-switch ordering with reverse rollback",
+        "Native menu projection and font adapter boundary",
+        "Host fixtures for gate, menu gating and restore behavior"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Branch documentation records host build/unit tests passing; not re-run in this sync audit."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "C2.01 descriptors, menu rendering and font pixels are not verified in QEMU."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical camera menu or MiSans display acceptance."
+        }
+      },
+      "todo": [
+        "Connect the adapter to the C2.01 Port.",
+        "Validate native descriptors, font pixels and rollback in private QEMU, then hardware."
+      ]
+    },
+    {
+      "id": "z63-ultra-zhfont-misans",
+      "title": "Fallback-capable ttf2hif and scanned UI coverage",
+      "kind": "feature",
+      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
+      "source_state": "local_branch",
+      "branch": "J-X-C-Z/zhfont-misans-ui",
+      "commit": "00549033658c1407317eba27985a79ba78408e03",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Updates ttf2hif with fallback handling and adds a UI coverage test; tests were not re-run for this status sync.",
+      "features": [
+        "Fallback-capable ttf2hif changes",
+        "Scanned UI coverage test source"
+      ],
+      "verification": {
+        "offline": {
+          "level": "unverified",
+          "scope": "Test source is present, but no pass receipt was found in the audited status material and this sync did not run it."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "No QEMU font or UI run recorded for this branch."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical camera font/UI acceptance."
+        }
+      },
+      "todo": [
+        "Run and record the font/UI coverage tests.",
+        "Validate CJK glyph coverage and fallback on the target menu before integration."
+      ]
+    },
+    {
+      "id": "z63-ultra-local-uncommitted",
+      "title": "Uncommitted local worktree work",
+      "kind": "feature",
+      "repository": "J-X-C-Z/Z63-Ultra (local worktree)",
+      "source_state": "local_worktree",
+      "branch": "main (local checkout)",
+      "commit": null,
+      "base_commit": "73f9c74aa09d60f9b71dcc40240e445828956326",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": false,
+      "pending_integration": true,
+      "summary": "Local main checkout has uncommitted modifications and untracked work-in-progress material; it is not a published or accepted deliverable.",
+      "features": [
+        "In-progress video orientation code and tests",
+        "UI/font coverage and verification tooling",
+        "Additional R3D and QEMU UI work-in-progress"
+      ],
+      "verification": {
+        "offline": {
+          "level": "unverified",
+          "scope": "Not audited or executed as a coherent change set."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "No consolidated QEMU acceptance for these uncommitted changes."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No hardware acceptance."
+        }
+      },
+      "todo": [
+        "Separate publishable changes from private/local material.",
+        "Commit with an explicit scope, run proportional tests, and review before integration."
+      ]
+    },
+    {
+      "id": "fenestra-c201-takeover",
+      "title": "Fenestra C2.01 takeover tree",
+      "kind": "repository",
+      "repository": "local Fenestra C2.01 takeover tree",
+      "source_state": "local_branch",
+      "branch": "takeover/c201-full-route-20261217",
+      "commit": "458c48c6d96a4dba9a801a6a2edf197dc503ca7c",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Local C2.01 takeover tree integrating provider/lifecycle baseline, extension gate and Item 50/52 read-only USB/PTP debug bridge.",
+      "features": [
+        "C2.01 provider services and lifecycle baseline",
+        "Chinese UI bootstrap and MiSans HIF path",
+        "extension_gate integration",
+        "Read-only USB/PTP debug bridge with fail-closed memory window"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Debug-bridge documentation records protocol/module fixtures, fake WPD transport, portable WLM compilation and static stock-preimage checks."
+        },
+        "qemu": {
+          "level": "partial",
+          "scope": "Earlier C2.01 virtual-boot and guard evidence is separate; this debug bridge itself is documented as QEMU-unverified."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical USB/PTP, real menu rendering or camera acceptance."
+        }
+      },
+      "todo": [
+        "Run private QEMU tests for the integrated full-route tree and debug bridge.",
+        "Validate real USB/PTP enumeration, menu lifecycle and shutdown behavior on hardware.",
+        "Do not publish an installer while validation remains incomplete."
+      ]
+    },
+    {
+      "id": "fenestra-c201-docs",
+      "title": "Fenestra C2.01 developer docs",
+      "kind": "documentation",
+      "repository": "local Fenestra C2.01 docs tree",
+      "source_state": "local_branch",
+      "branch": "takeover/c201-dev-docs",
+      "commit": "84d85ed0e2495a2cce8b00457bdad54f0c1efe09",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Developer guides and skill documentation for the local C2.01 Fenestra port.",
+      "features": [
+        "C2.01 developer guides"
+      ],
+      "verification": {
+        "offline": {
+          "level": "not_applicable",
+          "scope": "Documentation-only commit."
+        },
+        "qemu": {
+          "level": "not_applicable",
+          "scope": "Documentation-only commit."
+        },
+        "hardware": {
+          "level": "not_applicable",
+          "scope": "Documentation-only commit."
+        }
+      },
+      "todo": [
+        "Review documentation with the takeover branch."
+      ]
+    },
+    {
+      "id": "fenestra-c201-14wlm",
+      "title": "Fenestra C2.01 14-WLM integration",
+      "kind": "repository",
+      "repository": "local Fenestra C2.01 sprint tree",
+      "source_state": "local_branch",
+      "branch": "sprint/all-wlm-qemu-1216",
+      "commit": "05d1881df6bf8a1b8954e0cea0b69877d567f40d",
+      "related_commit": {
+        "label": "port baseline",
+        "branch": "port/z63-c201-v1",
+        "commit": "7d6fe51aaeed766460b212a10487a91dd342e421"
+      },
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Local integrated C2.01 Fenestra Port and 14 WLM packages with private QEMU acceptance limited to the documented emulator scope.",
+      "features": [
+        "battery_guard, compose, cfgmenu",
+        "h265_quality, nraw_tier, prores_ctrl, raw_quality",
+        "photo_presets, paired_hdr, video_color_lut, r3d_ne, ai_model_switch",
+        "gyro_gcsv and false_color",
+        "Explicit card-configuration cold-boot persistence for applicable WLMs"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Recorded host regression: mock 110 runs and static package checks; A-class retained prior evidence."
+        },
+        "qemu": {
+          "level": "verified",
+          "scope": "Private C2.01 QEMU PASS* for 14 WLM packages: EL0 load, UI descriptor publication, injected UI events, provider/host readback and applicable Boot 2 card-config persistence. No scanout pixels, real sensors or real output files; harness cleaned only the transient crash-flag file in its private card copy."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical menu rendering, recording output, sensor/encoder or camera acceptance."
+        }
+      },
+      "todo": [
+        "Verify real rendered menus, actual recording/output files and sensor/encoder behavior on physical hardware.",
+        "Review the combined port for release and produce a separately approved candidate only after hardware gates."
+      ]
+    },
+    {
+      "id": "fenestra-c201-nvm-raw-fix",
+      "title": "Fenestra C2.01 RAW NVM schema gate fix",
+      "kind": "feature",
+      "repository": "local Fenestra C2.01 review tree",
+      "source_state": "local_branch",
+      "branch": "fix/z63-nvm-raw-schema-gate",
+      "commit": "ea66dcb93f04bfebced7d8d7ea1c05cae0706c5b",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Allows RAW schema save for the guarded NVM block while preserving other NVM guard rejections.",
+      "features": [
+        "RAW NVM schema/block save fix for the documented guarded case"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Recorded 133 host tests passed / 4 skipped and source inventory 570 passed."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "The QEMU save/cold-boot round was not re-run after this fix in the audited record."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical power-off save or cold-boot readback."
+        }
+      },
+      "todo": [
+        "Re-run the paired QEMU stock-save/cold-boot check.",
+        "Validate physical-camera settings save and restore behavior."
+      ]
+    },
+    {
+      "id": "fenestra-c201-v1-baseline",
+      "title": "Fenestra v1 C2.01 migration baseline",
+      "kind": "repository",
+      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
+      "source_state": "local_branch",
+      "branch": "fw/c201-fenestra-v1",
+      "commit": "bd5ac2187824898d73d82439cb704663d76126c0",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Local migration baseline bringing multiple Z63-Ultra feature lines into the Fenestra v1 C2.01 Port work.",
+      "features": [
+        "RAW, NEF, HDR, video, color, assets and monitoring migration work",
+        "C2.01 RAW context recheck"
+      ],
+      "verification": {
+        "offline": {
+          "level": "partial",
+          "scope": "Multiple branch and acceptance records document host tests and source-inventory checks; not every feature in the aggregate is independently complete."
+        },
+        "qemu": {
+          "level": "partial",
+          "scope": "Several feature lines have private QEMU evidence; other lines remain unverified or lack native trigger/real output."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical camera acceptance."
+        }
+      },
+      "todo": [
+        "Close per-feature QEMU gaps before treating the aggregate as a release candidate.",
+        "Map every line to an explicit acceptance record."
+      ]
+    },
+    {
+      "id": "fenestra-capture-experiments",
+      "title": "HDR, NEF r5 and G11 capture experiments",
+      "kind": "feature",
+      "repository": "local Fenestra capture worktree",
+      "source_state": "local_branch",
+      "branch": "ds-native-capture/ex-capture-eb0144d",
+      "commit": "406ebe471ad4e428bc685368f54b9f906458505b",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Separate experimental paths for paired HDR, NEF r5 reproduction and G11 pre-capture feasibility.",
+      "features": [
+        "Paired HDR provider/Port experiment",
+        "NEF r5 exact-input reproduction candidate",
+        "G11 pre-capture ownership and licensing audit"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "NEF r5 original and candidate Unicorn replay both passed 12/12; HDR host fixtures and source inventory were recorded."
+        },
+        "qemu": {
+          "level": "partial",
+          "scope": "HDR reached normal private-card load, EL0 binding, menu publication and provider command/submit, but the required same-frame EX completion was not obtained. NEF r5 has no Fenestra Port; G11 has no supported write route."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical capture, HDR frame pair, NEF output or G11 buffer acceptance."
+        }
+      },
+      "todo": [
+        "Obtain the HDR same-frame EX completion and shutter receipt.",
+        "Decide whether NEF r5 can become a supported Port with explicit provenance; G11 needs independent writer, buffer lifetime and release evidence."
+      ]
+    },
+    {
+      "id": "fenestra-realcam-2986507",
+      "title": "Old physical-camera candidate archive 2986507",
+      "kind": "archive",
+      "repository": "local Fenestra regression archive",
+      "source_state": "local_branch",
+      "branch": "regression/ds-2986507",
+      "commit": "2986507b12849b3ffc1803038735ae48188bb295",
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": true,
+      "pending_integration": true,
+      "summary": "Review-only archive of an older card-side candidate; it intentionally contains no loader installer and is paused for camera testing because of invalidated color action keys.",
+      "features": [
+        "Card-side Core, Port and color WLM candidate",
+        "Archive manifests and acceptance checklist"
+      ],
+      "verification": {
+        "offline": {
+          "level": "verified",
+          "scope": "Archive member list and SHA-256 values were recorded and rechecked."
+        },
+        "qemu": {
+          "level": "partial",
+          "scope": "The combination reached stage 8 and demonstrated color readback and injected sidecar examples; it did not reach the native recording start entry."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No hardware run was performed; camera testing was paused pending corrected color keys and a previously installed compatible loader."
+        }
+      },
+      "todo": [
+        "Correct color action key semantics and regenerate a candidate.",
+        "Confirm a validated compatible C2.01 card-boot loader exists before any physical test."
+      ]
+    },
+    {
+      "id": "item51-feasibility",
+      "title": "ITEM51 feasibility and phased plan",
+      "kind": "plan",
+      "repository": "local read-only planning document",
+      "source_state": "local_document",
+      "branch": null,
+      "commit": null,
+      "camera": ["Nikon Z6III"],
+      "firmware": ["C2.01"],
+      "committed": false,
+      "pending_integration": true,
+      "summary": "Read-only feasibility study for 17 community/z63patch features; no feature code was implemented and all 17 address/preimage claims remain unverified.",
+      "features": [
+        "Recommended first-batch candidates: common base, desqueeze, H.265 bitrate tiers and N-RAW quality tiers",
+        "Second-batch and deferred list with hardware/writer gates"
+      ],
+      "verification": {
+        "offline": {
+          "level": "unverified",
+          "scope": "Feasibility document explicitly marks all 17 items' addresses and preimages as not rechecked."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "No QEMU run in this planning task."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No physical camera, card, sensor, audio or encoder acceptance."
+        }
+      },
+      "todo": [
+        "Implement the common base first.",
+        "Give each feature its own preimage, QEMU and hardware gate before claiming completion."
+      ]
+    },
+    {
+      "id": "zfa-reference-index",
+      "title": "Z-Firmware-Analysis reference index",
+      "kind": "analysis",
+      "repository": "Z-Firmware-Analysis (reference only)",
+      "source_state": "reference",
+      "branch": "main",
+      "commit": "ac702000de3cc9408cd9154574f19a39c0f348d1",
+      "checked_out_commit": "fe33a1f19aa7dd629593b5d34a6cbbc6878a0fde",
+      "camera": ["Nikon EXPEED 7 family"],
+      "firmware": ["Multiple models and versions"],
+      "committed": true,
+      "pending_integration": false,
+      "summary": "Reference firmware analysis, multi-model documentation and the source of the public reference-repository list. The local checkout is behind origin/main and contains uncommitted probe material, which is not part of this public status feed.",
+      "features": [
+        "Multi-model EXPEED 7 analysis documents",
+        "Reference-repository provenance and study index"
+      ],
+      "verification": {
+        "offline": {
+          "level": "partial",
+          "scope": "Analysis documents and historical tests exist; this sync did not re-execute them or merge local untracked probe files."
+        },
+        "qemu": {
+          "level": "unverified",
+          "scope": "No QEMU acceptance is inherited by Z63-Ultra from this reference repository."
+        },
+        "hardware": {
+          "level": "unverified",
+          "scope": "No hardware acceptance is inherited by Z63-Ultra from this reference repository."
+        }
+      },
+      "todo": [
+        "Keep as reference only; publish any derived material through a separate reviewed and sanitized change."
+      ]
+    }
+  ]
+}
