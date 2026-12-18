@@ -35,6 +35,17 @@ static uint8_t g_hif[256];
 static uint32_t g_hif_len;
 static uint32_t g_hif_pos;
 static uint32_t g_hif_opens;
+static uint32_t g_debug_key_mask;
+static FxZ63ModuleWorker *g_fake_worker = (FxZ63ModuleWorker *)(uintptr_t)1;
+static FxZ63ModuleWorker *g_fake_workers[1] = { (FxZ63ModuleWorker *)(uintptr_t)1 };
+static uint32_t g_fake_phase = 1u;
+static uint32_t g_fake_entered = 1u;
+static uint32_t g_fake_runtime = 1u;
+static char g_fake_name[16] = "cfgmenu";
+
+static void debug_put32(uint8_t *out, uint32_t value) {
+    for (uint32_t i = 0u; i < 4u; ++i) out[i] = (uint8_t)(value >> (i * 8u));
+}
 
 static uint64_t g_stock_ptrs[Z63_FONT_TABLE_ENTRIES];
 static uint32_t g_stock_sizes[Z63_FONT_TABLE_ENTRIES];
@@ -168,6 +179,10 @@ uint32_t fx_card_boot_close(void *ctx, int32_t fd) {
     return 0u;
 }
 
+uint32_t fx_z63_journal_native_remove(const char *path) {
+    (void)path;
+    return 1u;
+}
 int32_t fx_z63_journal_native_open(const char *path, uint32_t flags, uint32_t attr) {
     (void)flags; (void)attr;
     if (path && strcmp(path, "A:\\FENESTRA\\GATE.CFG") == 0) {
@@ -258,8 +273,28 @@ int fx_z63_ptp_ready(void) {
             atomic_load_explicit(&g_port->fenestra_master_on, memory_order_acquire));
 }
 int fx_z63_worker_snapshot(const FxZ63ModuleWorker *w, FxZ63DebugModule *out) {
-    (void)w; (void)out;
-    return 0;
+    if (w != g_fake_worker || !out) return 0;
+    memset(out, 0, sizeof(*out));
+    memcpy(out->name, g_fake_name, sizeof(out->name));
+    out->phase = g_fake_phase;
+    out->entered = g_fake_entered;
+    out->bytes = 512u;
+    return 1;
+}
+uint32_t fx_z63_worker_phase(const FxZ63ModuleWorker *w) {
+    return w == g_fake_worker ? g_fake_phase : 0u;
+}
+int fx_z63_worker_set_runtime_enabled(FxZ63ModuleWorker *w, uint32_t enabled) {
+    if (w != g_fake_worker) return 0;
+    g_fake_runtime = enabled ? 1u : 0u;
+    return 1;
+}
+uint32_t fx_z63_worker_runtime_enabled(const FxZ63ModuleWorker *w) {
+    return w == g_fake_worker ? g_fake_runtime : 0u;
+}
+int fx_z63_test_debug_key(uint32_t mask) {
+    g_debug_key_mask = mask;
+    return 1;
 }
 int fx_z63_raw_preimage(int w) { (void)w; return 1; }
 uint32_t fx_test_z63_movie_state = 0u;
@@ -885,6 +920,74 @@ int main(void) {
     assert(state1.debug.enabled == 1u);
     assert(atomic_load(&state1.ptp.enabled) == 1u);
     assert(fx_z63_ptp_ready() == 1);
+    uint8_t debug_frame[96] = {0};
+    uint8_t debug_reply[801] = {0};
+    uint32_t debug_reply_bytes = sizeof(debug_reply);
+    memcpy(debug_frame, "FDBG", 4u);
+    debug_frame[4] = 2u;
+    debug_frame[6] = FX_Z63_DEBUG_REMOTE_KEY;
+    debug_put32(debug_frame + 8, 77u);
+    debug_put32(debug_frame + 12, FX_Z63_DEBUG_KEY_OK);
+    assert(fx_z63_debug_port_request(&state1, debug_frame, 32u,
+                                     debug_reply, &debug_reply_bytes) == FX_PTP_OK);
+    assert(debug_reply_bytes == 32u + 16u);
+    assert(memcmp(debug_reply, "FDBR", 4u) == 0);
+    assert(debug_reply[4] == 2u && debug_reply[12] == 0u);
+    assert(g_debug_key_mask == (UINT32_C(1) << 16));
+    atomic_store(&state1.worker_count, 1u);
+    state1.workers = g_fake_workers;
+    memset(debug_frame, 0, sizeof(debug_frame));
+    memcpy(debug_frame, "FDBG", 4u);
+    debug_frame[4] = 2u;
+    debug_frame[6] = FX_Z63_DEBUG_REMOTE_TOGGLE;
+    debug_put32(debug_frame + 8, 78u);
+    debug_put32(debug_frame + 12, 0u);
+    debug_put32(debug_frame + 24, 0u);
+    debug_reply_bytes = sizeof(debug_reply);
+    assert(fx_z63_debug_port_request(&state1, debug_frame, 32u,
+                                     debug_reply, &debug_reply_bytes) == FX_PTP_OK);
+    assert(debug_reply[12] == 0u && g_fake_runtime == 0u);
+    memset(debug_frame, 0, sizeof(debug_frame));
+    memcpy(debug_frame, "FDBG", 4u);
+    debug_frame[4] = 2u;
+    debug_frame[6] = FX_Z63_DEBUG_PROBE_WRITE;
+    debug_put32(debug_frame + 8, 79u);
+    debug_put32(debug_frame + 12, 8u);
+    debug_put32(debug_frame + 24, 4u);
+    debug_frame[32] = 0x11; debug_frame[33] = 0x22;
+    debug_frame[34] = 0x33; debug_frame[35] = 0x44;
+    debug_reply_bytes = sizeof(debug_reply);
+    assert(fx_z63_debug_port_request(&state1, debug_frame, 36u,
+                                     debug_reply, &debug_reply_bytes) == FX_PTP_OK);
+    assert(debug_reply[12] == 0u && state1.debug.probe[8] == 0x11u);
+    memset(debug_frame, 0, sizeof(debug_frame));
+    memcpy(debug_frame, "FDBG", 4u);
+    debug_frame[4] = 2u;
+    debug_frame[6] = FX_Z63_DEBUG_PROBE_READ;
+    debug_put32(debug_frame + 8, 80u);
+    debug_put32(debug_frame + 12, 8u);
+    debug_put32(debug_frame + 24, 4u);
+    debug_reply_bytes = sizeof(debug_reply);
+    assert(fx_z63_debug_port_request(&state1, debug_frame, 32u,
+                                     debug_reply, &debug_reply_bytes) == FX_PTP_OK);
+    assert(debug_reply[12] == 0u && debug_reply[32] == 0x11u &&
+           debug_reply[35] == 0x44u);
+    memset(g_fake_name, 0, sizeof(g_fake_name));
+    memcpy(g_fake_name, "cfgmenu.evil", 12u);
+    memset(debug_frame, 0, sizeof(debug_frame));
+    memcpy(debug_frame, "FDBG", 4u);
+    debug_frame[4] = 2u;
+    debug_frame[6] = FX_Z63_DEBUG_REMOTE_TOGGLE;
+    debug_put32(debug_frame + 8, 81u);
+    debug_put32(debug_frame + 12, 0u);
+    debug_put32(debug_frame + 24, 1u);
+    debug_reply_bytes = sizeof(debug_reply);
+    assert(fx_z63_debug_port_request(&state1, debug_frame, 32u,
+                                     debug_reply, &debug_reply_bytes) == FX_PTP_OK);
+    assert(debug_reply[12] == FX_Z63_DEBUG_DENIED && g_fake_runtime == 0u);
+    memset(g_fake_name, 0, sizeof(g_fake_name));
+    memcpy(g_fake_name, "cfgmenu", 7u);
+
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_DEBUG_BRIDGE, 0) == Z63_GATE_OK);
     assert(state1.debug.enabled == 0u);
     assert(fx_z63_debug_resource(&state1, FX_RESOURCE_CALL, &dbg_owner, 42u, &dbg_cookie, &dbg_req, &dbg_rep) == FX_CAPABILITY);
@@ -921,6 +1024,7 @@ int main(void) {
     assert(fx_z63_fenestra_feature_allowed(&state1, "zh_font") == 0);
     assert(fx_z63_assets_resource(FX_RESOURCE_CALL, &asset_req, &asset_rep) == FX_CAPABILITY);
     assert(state1.debug.enabled == 0u);
+    assert(g_fake_runtime == 1u);
     assert(atomic_load(&state1.ptp.enabled) == 0u);
     assert(fx_z63_ptp_ready() == 0);
     dbg_req.arg[2] = FX_Z63_DEBUG_BIND_POLL;

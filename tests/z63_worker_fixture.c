@@ -137,6 +137,10 @@ int main(void) {
 
     reset();admitted=1;worker=0;
     assert(fx_z63_worker_start(&entry,1u,1u,&worker)==FX_OK && worker);
+    assert(fx_z63_worker_runtime_enabled(worker)==1u);
+    assert(fx_z63_worker_set_runtime_enabled(worker,0u)==1);
+    assert(fx_z63_worker_runtime_enabled(worker)==0u);
+    assert(fx_z63_worker_set_runtime_enabled(worker,1u)==1);
     fx_z63_worker_request_stop(worker);
     run_until_park();
     assert(fx_z63_worker_phase(worker)==FX_Z63_WORKER_STOPPED && stops==1u && !invocations);
