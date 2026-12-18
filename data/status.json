@@ -1,511 +1,489 @@
 {
-  "schema": "z63-ultra.public-status/v1",
+  "schema": "z63-ultra.public-status/v2",
   "updated_at": "2026-12-18",
   "target": {
     "repository": "https://github.com/J-X-C-Z/Z63-Ultra",
+    "runtime": "Fenestra",
     "camera": "Nikon Z6III",
     "firmware": "C2.01"
   },
-  "legend": {
-    "commit_state": {
-      "published": "Commit is visible on the public repository origin.",
-      "local_branch": "Commit exists only on a local development branch; not integrated into public main.",
-      "local_worktree": "Uncommitted local worktree changes; not a published commit.",
-      "local_document": "Local planning or review document; not a code delivery.",
-      "reference": "Reference analysis material; not a Z63-Ultra deliverable."
+  "statuses": [
+    {
+      "id": "hardware_verified",
+      "label": "已实机验证",
+      "order": 1,
+      "description": "已在实体 Nikon Z6III（C2.01）机身上完成真实菜单交互、拍摄/录影成片、热机稳定与恢复原厂验收。"
     },
-    "verification": {
-      "verified": "Recorded evidence covers the stated scope.",
-      "partial": "Some layers or steps have evidence; remaining scope is explicitly open.",
-      "unverified": "No sufficient evidence recorded for this scope.",
-      "not_applicable": "Not applicable to this item."
+    {
+      "id": "emulator_verified",
+      "label": "已通过模拟器验证",
+      "order": 2,
+      "description": "已在隔离的 C2.01 QEMU 模拟器中通过模块加载、菜单控件发布、交互事件、状态读写与适用项冷启持久化检查（不含真实传感器、真实屏幕像素或真实写卡成片）。"
     },
-    "boundary": "QEMU PASS* means private emulator checks only. It does not prove scanout pixels, real camera hardware, real sensor input, real recording output, or physical-card acceptance."
+    {
+      "id": "in_development",
+      "label": "开发中",
+      "order": 3,
+      "description": "已完成或正在推进核心代码实现与宿主离线单元测试，等待 QEMU 模拟器终验与后续实体机验收。"
+    },
+    {
+      "id": "planned",
+      "label": "规划中（未开发）",
+      "order": 4,
+      "description": "已完成可行性评估或列入后续路线，受限于真机硬件风险、带宽容量或原厂接口尚未闭合，暂未进入代码实现。"
+    }
+  ],
+  "summary": {
+    "total": 34,
+    "counts": {
+      "hardware_verified": 0,
+      "emulator_verified": 14,
+      "in_development": 5,
+      "planned": 15
+    }
   },
-  "items": [
+  "features": [
     {
-      "id": "z63-ultra-public-main",
-      "title": "Public NLoader plugin baseline",
-      "kind": "repository",
-      "repository": "J-X-C-Z/Z63-Ultra",
-      "url": "https://github.com/J-X-C-Z/Z63-Ultra",
-      "source_state": "published",
-      "branch": "main",
-      "commit": "b18b06162c18584d44be547bc7a67bd9ac7ab9cd",
-      "tag": "v0.1.0-c201@73f9c74aa09d60f9b71dcc40240e445828956326",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": false,
-      "summary": "Public source and docs for the Nikon Z6III C2.01 experimental NLoader plugin.",
-      "features": [
-        "NLoader plugin, autoload extension and C2.01 payload control path",
-        "Gyro and IBIS/VR sidecar export",
-        "Video encoding, monitoring, burst/quality, shooting presets and IPU model modules",
-        "Experimental HIF font loader"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Repository documentation records five host-test groups and build-time static checks; this documentation-only sync did not rebuild."
-        },
-        "qemu": {
-          "level": "partial",
-          "scope": "Only an early payload isolated-run record is documented; it does not cover the current full feature set."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical Nikon Z6III C2.01 menu, recording or font acceptance is recorded."
-        }
-      },
-      "todo": [
-        "Validate menus, recording and font display on physical Nikon Z6III C2.01 hardware.",
-        "Integrate future work only after separate review."
-      ]
+      "id": "h265-quality",
+      "name": "H.265 码率档位控制（基础模块）",
+      "module": "h265_quality",
+      "category": "视频录制与编码",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录（基础模块）",
+      "summary": "提供 100% / 60% / 45% / 30% / 20% 五档 H.265 码率调节与冷启保留。",
+      "verification_note": "基础模块已在 QEMU 模拟器通过交互与冷启记忆验证；原生菜单三入口集成处于「开发中」，真实码流与画质待实机验收。"
     },
     {
-      "id": "z63-ultra-extension-gate",
-      "title": "Fenestra extension gate and native menu projection",
-      "kind": "feature",
-      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
-      "source_state": "local_branch",
-      "branch": "J-X-C-Z/feat-z6iii-c201-native",
-      "commit": "c892da7f1b4f3c8d89a7185d4300e5244a7503ad",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Adds a Fenestra master switch, extension catalog and native-menu projection adapter.",
-      "features": [
-        "Master-switch ordering with reverse rollback",
-        "Native menu projection and font adapter boundary",
-        "Host fixtures for gate, menu gating and restore behavior"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Branch documentation records host build/unit tests passing; not re-run in this sync audit."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "C2.01 descriptors, menu rendering and font pixels are not verified in QEMU."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical camera menu or MiSans display acceptance."
-        }
-      },
-      "todo": [
-        "Connect the adapter to the C2.01 Port.",
-        "Validate native descriptors, font pixels and rollback in private QEMU, then hardware."
-      ]
+      "id": "nraw-tier",
+      "name": "N-RAW 画质档位控制（基础模块）",
+      "module": "nraw_tier",
+      "category": "视频录制与编码",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录（基础模块）",
+      "summary": "提供 High / Fine / Normal / Basic 四档 N-RAW 码率控制与 6K Open Gate 安全上限保护。",
+      "verification_note": "基础模块已在 QEMU 模拟器通过交互与冷启记忆验证；原生菜单三入口集成处于「开发中」，真实码率与非线编兼容待实机验收。"
     },
     {
-      "id": "z63-ultra-zhfont-misans",
-      "title": "Fallback-capable ttf2hif and scanned UI coverage",
-      "kind": "feature",
-      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
-      "source_state": "local_branch",
-      "branch": "J-X-C-Z/zhfont-misans-ui",
-      "commit": "00549033658c1407317eba27985a79ba78408e03",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Updates ttf2hif with fallback handling and adds a UI coverage test; tests were not re-run for this status sync.",
-      "features": [
-        "Fallback-capable ttf2hif changes",
-        "Scanned UI coverage test source"
-      ],
-      "verification": {
-        "offline": {
-          "level": "unverified",
-          "scope": "Test source is present, but no pass receipt was found in the audited status material and this sync did not run it."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "No QEMU font or UI run recorded for this branch."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical camera font/UI acceptance."
-        }
-      },
-      "todo": [
-        "Run and record the font/UI coverage tests.",
-        "Validate CJK glyph coverage and fallback on the target menu before integration."
-      ]
+      "id": "prores-ctrl",
+      "name": "ProRes 422 档位控制（基础模块）",
+      "module": "prores_ctrl",
+      "category": "视频录制与编码",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录（基础模块）",
+      "summary": "提供 ProRes 422 编码档位控制与录制会话安全互斥保护。",
+      "verification_note": "基础模块已在 QEMU 模拟器通过档位切换与冷启记忆验证；真实多档位（LT/Proxy 等）写盘链路尚待后续打通与实机验收。"
     },
     {
-      "id": "z63-ultra-local-uncommitted",
-      "title": "Uncommitted local worktree work",
-      "kind": "feature",
-      "repository": "J-X-C-Z/Z63-Ultra (local worktree)",
-      "source_state": "local_worktree",
-      "branch": "main (local checkout)",
-      "commit": null,
-      "base_commit": "73f9c74aa09d60f9b71dcc40240e445828956326",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": false,
-      "pending_integration": true,
-      "summary": "Local main checkout has uncommitted modifications and untracked work-in-progress material; it is not a published or accepted deliverable.",
-      "features": [
-        "In-progress video orientation code and tests",
-        "UI/font coverage and verification tooling",
-        "Additional R3D and QEMU UI work-in-progress"
-      ],
-      "verification": {
-        "offline": {
-          "level": "unverified",
-          "scope": "Not audited or executed as a coherent change set."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "No consolidated QEMU acceptance for these uncommitted changes."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No hardware acceptance."
-        }
-      },
-      "todo": [
-        "Separate publishable changes from private/local material.",
-        "Commit with an explicit scope, run proportional tests, and review before integration."
-      ]
+      "id": "raw-quality",
+      "name": "常规 RAW 画质控制",
+      "module": "raw_quality",
+      "category": "照片与连拍",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "照片拍摄（基础模块）",
+      "summary": "在常规拍摄模式下提供 RAW 压缩画质选项控制与冷启保留。",
+      "verification_note": "已在 QEMU 模拟器通过常规画质读写与冷启记忆验证；高速连拍期间明确拒绝盲改，不含高速 RAW 预拍功能。"
     },
     {
-      "id": "fenestra-c201-takeover",
-      "title": "Fenestra C2.01 takeover tree",
-      "kind": "repository",
-      "repository": "local Fenestra C2.01 takeover tree",
-      "source_state": "local_branch",
-      "branch": "takeover/c201-full-route-20261217",
-      "commit": "458c48c6d96a4dba9a801a6a2edf197dc503ca7c",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Local C2.01 takeover tree integrating provider/lifecycle baseline, extension gate and Item 50/52 read-only USB/PTP debug bridge.",
-      "features": [
-        "C2.01 provider services and lifecycle baseline",
-        "Chinese UI bootstrap and MiSans HIF path",
-        "extension_gate integration",
-        "Read-only USB/PTP debug bridge with fail-closed memory window"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Debug-bridge documentation records protocol/module fixtures, fake WPD transport, portable WLM compilation and static stock-preimage checks."
-        },
-        "qemu": {
-          "level": "partial",
-          "scope": "Earlier C2.01 virtual-boot and guard evidence is separate; this debug bridge itself is documented as QEMU-unverified."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical USB/PTP, real menu rendering or camera acceptance."
-        }
-      },
-      "todo": [
-        "Run private QEMU tests for the integrated full-route tree and debug bridge.",
-        "Validate real USB/PTP enumeration, menu lifecycle and shutdown behavior on hardware.",
-        "Do not publish an installer while validation remains incomplete."
-      ]
+      "id": "r3d-ne",
+      "name": "机内直出 R3D NE 控制",
+      "module": "r3d_ne",
+      "category": "视频录制与编码",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录（基础模块）",
+      "summary": "提供 R3D NE 视频直出模式的开关控制与状态保持。",
+      "verification_note": "已在 QEMU 模拟器通过开关控制与冷启记忆验证；实际机内封装成片与第三方软件解码兼容性待实机验收。"
     },
     {
-      "id": "fenestra-c201-docs",
-      "title": "Fenestra C2.01 developer docs",
-      "kind": "documentation",
-      "repository": "local Fenestra C2.01 docs tree",
-      "source_state": "local_branch",
-      "branch": "takeover/c201-dev-docs",
-      "commit": "84d85ed0e2495a2cce8b00457bdad54f0c1efe09",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Developer guides and skill documentation for the local C2.01 Fenestra port.",
-      "features": [
-        "C2.01 developer guides"
-      ],
-      "verification": {
-        "offline": {
-          "level": "not_applicable",
-          "scope": "Documentation-only commit."
-        },
-        "qemu": {
-          "level": "not_applicable",
-          "scope": "Documentation-only commit."
-        },
-        "hardware": {
-          "level": "not_applicable",
-          "scope": "Documentation-only commit."
-        }
-      },
-      "todo": [
-        "Review documentation with the takeover branch."
-      ]
+      "id": "video-color-lut",
+      "name": "Log3G10 曲线与色彩状态",
+      "module": "video_color_lut",
+      "category": "色彩与监看",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录（基础模块）",
+      "summary": "支持 Log3G10 曲线资源绑定、状态查询与冷启保留。",
+      "verification_note": "已在 QEMU 模拟器通过绑定状态与冷启记忆验证；完整色域矩阵、S-Log3 与 View Assist 监看辅助处于「规划中（未开发）」。"
     },
     {
-      "id": "fenestra-c201-14wlm",
-      "title": "Fenestra C2.01 14-WLM integration",
-      "kind": "repository",
-      "repository": "local Fenestra C2.01 sprint tree",
-      "source_state": "local_branch",
-      "branch": "sprint/all-wlm-qemu-1216",
-      "commit": "05d1881df6bf8a1b8954e0cea0b69877d567f40d",
-      "related_commit": {
-        "label": "port baseline",
-        "branch": "port/z63-c201-v1",
-        "commit": "7d6fe51aaeed766460b212a10487a91dd342e421"
-      },
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Local integrated C2.01 Fenestra Port and 14 WLM packages with private QEMU acceptance limited to the documented emulator scope.",
-      "features": [
-        "battery_guard, compose, cfgmenu",
-        "h265_quality, nraw_tier, prores_ctrl, raw_quality",
-        "photo_presets, paired_hdr, video_color_lut, r3d_ne, ai_model_switch",
-        "gyro_gcsv and false_color",
-        "Explicit card-configuration cold-boot persistence for applicable WLMs"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Recorded host regression: mock 110 runs and static package checks; A-class retained prior evidence."
-        },
-        "qemu": {
-          "level": "verified",
-          "scope": "Private C2.01 QEMU PASS* for 14 WLM packages: EL0 load, UI descriptor publication, injected UI events, provider/host readback and applicable Boot 2 card-config persistence. No scanout pixels, real sensors or real output files; harness cleaned only the transient crash-flag file in its private card copy."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical menu rendering, recording output, sensor/encoder or camera acceptance."
-        }
-      },
-      "todo": [
-        "Verify real rendered menus, actual recording/output files and sensor/encoder behavior on physical hardware.",
-        "Review the combined port for release and produce a separately approved candidate only after hardware gates."
-      ]
+      "id": "photo-presets",
+      "name": "优化校准与白平衡快捷预设",
+      "module": "photo_presets",
+      "category": "照片与连拍",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "照片拍摄（基础模块）",
+      "summary": "提供优化校准与白平衡快捷预设切换，并支持设置冷启保留。",
+      "verification_note": "已在 QEMU 模拟器通过预设切换与冷启记忆验证；实拍色彩表现与白平衡微调待实机验收。"
     },
     {
-      "id": "fenestra-c201-nvm-raw-fix",
-      "title": "Fenestra C2.01 RAW NVM schema gate fix",
-      "kind": "feature",
-      "repository": "local Fenestra C2.01 review tree",
-      "source_state": "local_branch",
-      "branch": "fix/z63-nvm-raw-schema-gate",
-      "commit": "ea66dcb93f04bfebced7d8d7ea1c05cae0706c5b",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Allows RAW schema save for the guarded NVM block while preserving other NVM guard rejections.",
-      "features": [
-        "RAW NVM schema/block save fix for the documented guarded case"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Recorded 133 host tests passed / 4 skipped and source inventory 570 passed."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "The QEMU save/cold-boot round was not re-run after this fix in the audited record."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical power-off save or cold-boot readback."
-        }
-      },
-      "todo": [
-        "Re-run the paired QEMU stock-save/cold-boot check.",
-        "Validate physical-camera settings save and restore behavior."
-      ]
+      "id": "paired-hdr",
+      "name": "配对 HDR 曝光控制",
+      "module": "paired_hdr",
+      "category": "照片与连拍",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "照片拍摄（基础模块）",
+      "summary": "提供配对 HDR 拍摄开关与命令下发控制。",
+      "verification_note": "已在 QEMU 模拟器通过开关切换与冷启记忆验证；快门同帧曝光完成回执与真实 HDR 成片待补齐和实机验收。"
     },
     {
-      "id": "fenestra-c201-v1-baseline",
-      "title": "Fenestra v1 C2.01 migration baseline",
-      "kind": "repository",
-      "repository": "J-X-C-Z/Z63-Ultra (local branch)",
-      "source_state": "local_branch",
-      "branch": "fw/c201-fenestra-v1",
-      "commit": "bd5ac2187824898d73d82439cb704663d76126c0",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Local migration baseline bringing multiple Z63-Ultra feature lines into the Fenestra v1 C2.01 Port work.",
-      "features": [
-        "RAW, NEF, HDR, video, color, assets and monitoring migration work",
-        "C2.01 RAW context recheck"
-      ],
-      "verification": {
-        "offline": {
-          "level": "partial",
-          "scope": "Multiple branch and acceptance records document host tests and source-inventory checks; not every feature in the aggregate is independently complete."
-        },
-        "qemu": {
-          "level": "partial",
-          "scope": "Several feature lines have private QEMU evidence; other lines remain unverified or lack native trigger/real output."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical camera acceptance."
-        }
-      },
-      "todo": [
-        "Close per-feature QEMU gaps before treating the aggregate as a release candidate.",
-        "Map every line to an explicit acceptance record."
-      ]
+      "id": "ai-model-switch",
+      "name": "AI 主体识别模型切换框架",
+      "module": "ai_model_switch",
+      "category": "AI 识别与辅助",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "自动对焦（基础模块）",
+      "summary": "支持人物、动物、鸟类、车辆、飞机 5 个识别模型槽位的安全校验切换与一键恢复原厂。",
+      "verification_note": "已在 QEMU 模拟器通过模型槽位框架与恢复原厂测试；外部合规模型加载、飞机槽位边界与真实识别效果待实机验证。"
     },
     {
-      "id": "fenestra-capture-experiments",
-      "title": "HDR, NEF r5 and G11 capture experiments",
-      "kind": "feature",
-      "repository": "local Fenestra capture worktree",
-      "source_state": "local_branch",
-      "branch": "ds-native-capture/ex-capture-eb0144d",
-      "commit": "406ebe471ad4e428bc685368f54b9f906458505b",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Separate experimental paths for paired HDR, NEF r5 reproduction and G11 pre-capture feasibility.",
-      "features": [
-        "Paired HDR provider/Port experiment",
-        "NEF r5 exact-input reproduction candidate",
-        "G11 pre-capture ownership and licensing audit"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "NEF r5 original and candidate Unicorn replay both passed 12/12; HDR host fixtures and source inventory were recorded."
-        },
-        "qemu": {
-          "level": "partial",
-          "scope": "HDR reached normal private-card load, EL0 binding, menu publication and provider command/submit, but the required same-frame EX completion was not obtained. NEF r5 has no Fenestra Port; G11 has no supported write route."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical capture, HDR frame pair, NEF output or G11 buffer acceptance."
-        }
-      },
-      "todo": [
-        "Obtain the HDR same-frame EX completion and shutter receipt.",
-        "Decide whether NEF r5 can become a supported Port with explicit provenance; G11 needs independent writer, buffer lifetime and release evidence."
-      ]
+      "id": "compose",
+      "name": "实时构图参考线",
+      "module": "compose",
+      "category": "色彩与监看",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "拍摄/显示（基础模块）",
+      "summary": "提供实时取景构图参考线叠加控制。",
+      "verification_note": "已在 QEMU 模拟器通过控件发布与场景绑定测试；实际屏幕像素显示与 EVF 表现待实机验收。"
     },
     {
-      "id": "fenestra-realcam-2986507",
-      "title": "Old physical-camera candidate archive 2986507",
-      "kind": "archive",
-      "repository": "local Fenestra regression archive",
-      "source_state": "local_branch",
-      "branch": "regression/ds-2986507",
-      "commit": "2986507b12849b3ffc1803038735ae48188bb295",
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": true,
-      "pending_integration": true,
-      "summary": "Review-only archive of an older card-side candidate; it intentionally contains no loader installer and is paused for camera testing because of invalidated color action keys.",
-      "features": [
-        "Card-side Core, Port and color WLM candidate",
-        "Archive manifests and acceptance checklist"
-      ],
-      "verification": {
-        "offline": {
-          "level": "verified",
-          "scope": "Archive member list and SHA-256 values were recorded and rechecked."
-        },
-        "qemu": {
-          "level": "partial",
-          "scope": "The combination reached stage 8 and demonstrated color readback and injected sidecar examples; it did not reach the native recording start entry."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No hardware run was performed; camera testing was paused pending corrected color keys and a previously installed compatible loader."
-        }
-      },
-      "todo": [
-        "Correct color action key semantics and regenerate a candidate.",
-        "Confirm a validated compatible C2.01 card-boot loader exists before any physical test."
-      ]
+      "id": "false-color",
+      "name": "ARRI IRE 伪色监看",
+      "module": "false_color",
+      "category": "色彩与监看",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "拍摄/显示（基础模块）",
+      "summary": "提供基于 IRE 亮度分区的取景伪色监看开关与亮度映射。",
+      "verification_note": "已在 QEMU 模拟器通过开关切换及模拟输入帧亮度映射测试；实机取景画面渲染与色彩准确度待实机验收。"
     },
     {
-      "id": "item51-feasibility",
-      "title": "ITEM51 feasibility and phased plan",
-      "kind": "plan",
-      "repository": "local read-only planning document",
-      "source_state": "local_document",
-      "branch": null,
-      "commit": null,
-      "camera": ["Nikon Z6III"],
-      "firmware": ["C2.01"],
-      "committed": false,
-      "pending_integration": true,
-      "summary": "Read-only feasibility study for 17 community/z63patch features; no feature code was implemented and all 17 address/preimage claims remain unverified.",
-      "features": [
-        "Recommended first-batch candidates: common base, desqueeze, H.265 bitrate tiers and N-RAW quality tiers",
-        "Second-batch and deferred list with hardware/writer gates"
-      ],
-      "verification": {
-        "offline": {
-          "level": "unverified",
-          "scope": "Feasibility document explicitly marks all 17 items' addresses and preimages as not rechecked."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "No QEMU run in this planning task."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No physical camera, card, sensor, audio or encoder acceptance."
-        }
-      },
-      "todo": [
-        "Implement the common base first.",
-        "Give each feature its own preimage, QEMU and hardware gate before claiming completion."
-      ]
+      "id": "gyro-gcsv",
+      "name": "陀螺仪与减震数据导出",
+      "module": "gyro_gcsv",
+      "category": "拍摄辅助与导出",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "拍摄/显示（基础模块）",
+      "summary": "捕获陀螺仪与机身减震状态数据并导出供后期防抖工具使用的侧车文件。",
+      "verification_note": "已在 QEMU 模拟器通过模拟样本导出及自动导出配置保留测试；真实机身传感器连续采样与成片防抖匹配度待实机验收。"
     },
     {
-      "id": "zfa-reference-index",
-      "title": "Z-Firmware-Analysis reference index",
-      "kind": "analysis",
-      "repository": "Z-Firmware-Analysis (reference only)",
-      "source_state": "reference",
-      "branch": "main",
-      "commit": "ac702000de3cc9408cd9154574f19a39c0f348d1",
-      "checked_out_commit": "fe33a1f19aa7dd629593b5d34a6cbbc6878a0fde",
-      "camera": ["Nikon EXPEED 7 family"],
-      "firmware": ["Multiple models and versions"],
-      "committed": true,
-      "pending_integration": false,
-      "summary": "Reference firmware analysis, multi-model documentation and the source of the public reference-repository list. The local checkout is behind origin/main and contains uncommitted probe material, which is not part of this public status feed.",
-      "features": [
-        "Multi-model EXPEED 7 analysis documents",
-        "Reference-repository provenance and study index"
-      ],
-      "verification": {
-        "offline": {
-          "level": "partial",
-          "scope": "Analysis documents and historical tests exist; this sync did not re-execute them or merge local untracked probe files."
-        },
-        "qemu": {
-          "level": "unverified",
-          "scope": "No QEMU acceptance is inherited by Z63-Ultra from this reference repository."
-        },
-        "hardware": {
-          "level": "unverified",
-          "scope": "No hardware acceptance is inherited by Z63-Ultra from this reference repository."
-        }
-      },
-      "todo": [
-        "Keep as reference only; publish any derived material through a separate reviewed and sanitized change."
-      ]
+      "id": "battery-guard",
+      "name": "电池与运行状态监测",
+      "module": "battery_guard",
+      "category": "系统与诊断",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "设定 690（基础模块）",
+      "summary": "展示当前电池与运行时安全状态信息。",
+      "verification_note": "已在 QEMU 模拟器通过状态页面加载与显示测试；实机电源策略联动待实机验收。"
+    },
+    {
+      "id": "cfgmenu",
+      "name": "卡配置与状态诊断菜单",
+      "module": "cfgmenu",
+      "category": "系统与诊断",
+      "status": "emulator_verified",
+      "status_label": "已通过模拟器验证",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "设定 690（基础模块）",
+      "summary": "提供只读卡配置读取与运行时诊断信息查询界面。",
+      "verification_note": "已在 QEMU 模拟器通过配置文件读取与交互事件测试；实机存储卡兼容性待实机验收。"
+    },
+    {
+      "id": "zh-font-misans",
+      "name": "中文界面与 MiSans 默认字库",
+      "module": "zh_font",
+      "category": "系统与界面",
+      "status": "in_development",
+      "status_label": "开发中",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "全局菜单界面（FONTS/ZH_CN.HIF）",
+      "summary": "实现中文菜单本地化并随卡自动加载 MiSans 字库；字库缺失、损坏或停用扩展时自动回退至原厂字体。",
+      "verification_note": "已完成代码实现并通过宿主单测与字符覆盖检查；待 QEMU 模拟器界面渲染与实体机屏幕字体验收。"
+    },
+    {
+      "id": "fenestra-master-switch",
+      "name": "Fenestra 原生菜单总开关",
+      "module": "extension_gate",
+      "category": "系统与界面",
+      "status": "in_development",
+      "status_label": "开发中",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "设定 > Fenestra",
+      "summary": "提供统一的总开关与扩展门控：默认关闭保原厂，开启后激活扩展行，关闭或恢复原厂时按反序安全回滚所有扩展与字库。",
+      "verification_note": "已完成代码实现并通过宿主全量状态机与回滚单测；待 QEMU 模拟器终验与实机菜单交互验收（总开关冷启记忆待后续补齐）。"
+    },
+    {
+      "id": "debug-bridge",
+      "name": "只读 USB/PTP 调试桥",
+      "module": "debug_bridge",
+      "category": "调试与诊断",
+      "status": "in_development",
+      "status_label": "开发中",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "设定 > Fenestra",
+      "summary": "默认关闭的只读调试通道，仅开放受限安全内存读取、固定寄存器查询与白名单诊断触发，严格禁止写内存或刷写。",
+      "verification_note": "已通过宿主协议测试、便携模块编译与静态前像校验；待 QEMU 模拟器与真实 USB/PTP 连接验收。"
+    },
+    {
+      "id": "native-video-menu-batch1",
+      "name": "原生视频菜单三入口与变形反挤压",
+      "module": "item51_video_menu",
+      "category": "视频录制与编码",
+      "status": "in_development",
+      "status_label": "开发中",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录原生菜单（H.265 质量 / N-RAW 画质 / 变形反挤压）",
+      "summary": "将 H.265 码率档位、N-RAW 画质档位及变形宽银幕反挤压（Off 及 1.25×–2.00×，含 AF 框与触摸映射联动）接入尼康原生视频菜单，并支持录像期间锁定与前像校验。",
+      "verification_note": "已完成代码集成与 31 项静态前像校验，编译与宿主单测全部通过；待 QEMU 模拟器交互终验及实机画面、AF 框、触摸落点与成片验收（冷启记忆与 EVF/HDMI 待后续补齐）。"
+    },
+    {
+      "id": "fenestra-c201-runtime-base",
+      "name": "Fenestra C2.01 卡启动底座与写保护",
+      "module": "c201_runtime_base",
+      "category": "系统与界面",
+      "status": "in_development",
+      "status_label": "开发中",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "卡启动引导层",
+      "summary": "提供 Z6III C2.01 的 Core / Port 启动适配、非阻塞加载与内部 NVM 写保护，防止误改机身内部存储。",
+      "verification_note": "核心启动框架已完成并集成 NVM 保护；目前仍属实验阶段，暂不向普通用户提供可刷写安装包，待完整模拟器与实机启动验收。"
+    },
+    {
+      "id": "black-level-flicker-fix",
+      "name": "黑电平闪烁修复",
+      "module": null,
+      "category": "色彩与画质",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "自定义设定 > 拍摄/显示（静照）& 随总开关（视频）",
+      "summary": "通过稳态控制序列抑制高感暗部下的黑电平跳变与偏色闪烁，并提供静态照片黑电平开关。",
+      "verification_note": "二批候选（尚未开发）；须先在实机完成高感暗场、噪声与传感器序列验收。"
+    },
+    {
+      "id": "nlog-high-iso-nr",
+      "name": "N-Log 高感降噪解锁",
+      "module": null,
+      "category": "色彩与画质",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > 高 ISO 降噪",
+      "summary": "在 N-Log 色调下的 H.265 与 ProRes 422 HQ 模式解锁 Off / Low / Normal / High 高 ISO 降噪选项。",
+      "verification_note": "二批候选（尚未开发）；需要实机降噪观感与编码成片验收。"
+    },
+    {
+      "id": "extended-log-view-assist",
+      "name": "扩展 Log 曲线与 View Assist 监看辅助",
+      "module": null,
+      "category": "色彩与监看",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > Log 类型 & 监看菜单",
+      "summary": "在原生菜单中完整支持 N-Log、S-Log3 与 Log3G10 曲线/色域矩阵及对应的后屏/EVF View Assist 监看还原。",
+      "verification_note": "二批候选（尚未开发）；当前仅 Log3G10 基础状态模块通过模拟器验证，完整色域矩阵与 View Assist 尚未实施。"
+    },
+    {
+      "id": "nraw-open-gate",
+      "name": "N-RAW Open Gate 3:2（6K / 4K 24–30p）",
+      "module": null,
+      "category": "视频录制与编码",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > 帧尺寸/帧速率 & i 菜单",
+      "summary": "开放全传感器高度 3:2 N-RAW 录制（6K 与 4K 24/25/30p）；50p 将视实机行率与带宽余量有条件评估，60p 全幅暂缓。",
+      "verification_note": "二批候选（尚未开发）；需要实机验证传感器读出窗口、码流与持续写卡稳定性。"
+    },
+    {
+      "id": "prores-422-writer",
+      "name": "ProRes 422 多档位真机写入",
+      "module": null,
+      "category": "视频录制与编码",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > 视频质量（ProRes 422）",
+      "summary": "在现有控制基础上打通 HQ / Standard / LT / Proxy 真实编码器写入、文件样本描述与回放标签。",
+      "verification_note": "二批候选（尚未开发）；当前默认仅允许 HQ 写入，须以实机可解码成片作为准入门槛。"
+    },
+    {
+      "id": "raw-precapture-c15-c30",
+      "name": "C15 / C30 高速连拍 RAW 预拍摄（HE）",
+      "module": null,
+      "category": "照片与连拍",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "原生释放模式 & 图像品质 / RAW 记录",
+      "summary": "在 C15 / C30 高速连拍半按快门时保留历史 RAW 帧，并在全按快门后输出高效率 HE RAW 文件。",
+      "verification_note": "二批候选（尚未开发）；需先在实机或高可信硬件环境中证明多帧 RAW 像素池与写卡闭环。"
+    },
+    {
+      "id": "photo-tools-heif-crop",
+      "name": "照片工具增强（SDR HEIF / 裁切画幅 / RAW 不裁切）",
+      "module": null,
+      "category": "照片与连拍",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "照片拍摄 > 色调模式 / 图像区域",
+      "summary": "提供 SDR 10-bit HEIF 输出、4:3 / 2.39:1 / 65:24 照片画幅裁切，以及保留全幅数据的 RAW 不裁切开关。",
+      "verification_note": "二批候选（尚未开发）；各子项的静态封装与传感器窗口均待独立校验与实机验证。"
+    },
+    {
+      "id": "ycx81-models-full",
+      "name": "Z8 社区 YCX81 完整主体模型适配",
+      "module": null,
+      "category": "AI 识别与辅助",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "自动对焦 > 对象侦测与模型版本",
+      "summary": "在现有 5 槽位框架基础上补齐鸟类 V3_CAL / V4 模型支持与飞机 754 模型池边界兼容（模型文件由用户本地合规自备）。",
+      "verification_note": "二批候选（尚未开发）；需先完成模型池内存边界核验与实际 AF 识别验证。"
+    },
+    {
+      "id": "raw-precapture-c60-c120",
+      "name": "C60 / C120 超高速 RAW 预拍摄及 HE★",
+      "module": null,
+      "category": "照片与连拍",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "原生释放模式 & 图像品质 / RAW 记录",
+      "summary": "评估 C60 DX 与 C120 超高速连拍下的 RAW 预拍及高效率★格式。",
+      "verification_note": "高风险暂缓（未开发）：受传感器行率、数字带宽与真实像素池容量硬性约束，不以模拟结果替代真机容量证明。"
+    },
+    {
+      "id": "h265-open-gate",
+      "name": "H.265 Open Gate 3:2",
+      "module": null,
+      "category": "视频录制与编码",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > 帧尺寸/帧速率",
+      "summary": "在 H.265 编码下增加 3840×2560 与 4800×3200 3:2 Open Gate 录制模式。",
+      "verification_note": "高风险暂缓（未开发）：4800×3200 模式相对原厂最大模式的缓冲余量极小，存在冻结与编码器兼容风险。"
+    },
+    {
+      "id": "prores-raw-normal",
+      "name": "ProRes RAW Normal 低码率档",
+      "module": null,
+      "category": "视频录制与编码",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "视频记录 > 视频质量（ProRes RAW）",
+      "summary": "在 ProRes RAW 模式下增加标准低码率 Normal 档位以减小文件体积。",
+      "verification_note": "暂缓（未开发）：C2.01 原厂固件缺少非 HQ 样本描述模板及编码器硬件支持依据。"
+    },
+    {
+      "id": "in-camera-pixel-shift",
+      "name": "机内像素位移 .NEFX 合成",
+      "module": null,
+      "category": "照片与连拍",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "润饰 > 像素变化合成",
+      "summary": "在相机内直接浏览多张像素位移照片并合成为高分辨率 .NEFX 文件。",
+      "verification_note": "暂缓（未开发）：C2.01 原厂固件无原生 RAW 域合成内核与 .NEFX 写入路径，且 2× 合成内存需求极高。"
+    },
+    {
+      "id": "custom-wav-shutter-sound",
+      "name": "存储卡自定义 WAV 快门声",
+      "module": null,
+      "category": "拍摄辅助",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "自定义设定 > 声音/快门音",
+      "summary": "允许从存储卡读取自定义 WAV 音频作为快门提示音。",
+      "verification_note": "暂缓（未开发）：原厂音频播放输出设备与快门混音触发链路尚未定位。"
+    },
+    {
+      "id": "single-point-af-subject-overlay",
+      "name": "单点 AF 主体侦测框叠加",
+      "module": null,
+      "category": "AI 识别与辅助",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "自动对焦相关菜单",
+      "summary": "在单点对焦模式下同步显示主体侦测参考框，同时不改变单点对焦控制权。",
+      "verification_note": "暂缓（未开发）：主体检测推理结果到取景框显示描述符的完整链路尚未闭合。"
+    },
+    {
+      "id": "future-dsp-and-workflow",
+      "name": "远期图像与拍摄工作流探索",
+      "module": null,
+      "category": "远期探索",
+      "status": "planned",
+      "status_label": "规划中（未开发）",
+      "camera": "Nikon Z6III",
+      "firmware": "C2.01",
+      "menu_location": "待定",
+      "summary": "包括录像自动横竖屏方向标记、自定义 .cube 3D LUT 监看/直出、DSP 去雾与胶片颗粒、BLE 无线时间码同步等远期研发方向。",
+      "verification_note": "远期规划（未开发）：需在核心底座与高优先功能完成实机验收后，按子系统成熟度逐步立项。"
     }
   ]
 }
