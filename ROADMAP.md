@@ -1,6 +1,6 @@
 # Z63-Ultra 项目进度与路线图
 
-更新于 2026 年 12 月 12 日。当前目标机型为 Nikon Z6III，固件版本为 C2.01。
+更新于 2026 年 12 月 18 日。当前目标机型为 Nikon Z6III，固件版本为 C2.01。本页保留功能路线图背景；逐项提交、整合、QEMU 与真机验证状态以 [docs/STATUS.md](docs/STATUS.md) 和 [data/status.json](data/status.json) 为准。
 
 ## 已完成的实现
 
