@@ -484,27 +484,14 @@ static int host_state_save(void *ctx, int master_on, uint32_t enabled_mask)
         gate_diag_set(1u, 0u, 0u);
         return Z63_GATE_ERR_STORE;
     }
-    int32_t fd = fx_z63_journal_native_open(GATE_CFG_PATH, 0x301u, 0u);
-    if (fd < 0) {
-        gate_diag_set(2u, (uint32_t)fd, 0u);
-        return Z63_GATE_ERR_STORE;
-    }
     GateCfgRecord rec;
     memcpy(rec.magic, GATE_CFG_MAGIC, sizeof(rec.magic));
     rec.master_on = master_on ? 1u : 0u;
     rec.enabled_mask = enabled_mask;
     rec.crc32 = gate_crc32(&rec, offsetof(GateCfgRecord, crc32));
-    uint32_t written = 0u;
-    uint32_t rc = fx_z63_journal_native_write(fd, &rec, (uint32_t)sizeof(rec), &written, 0);
-    uint32_t closed = fx_card_boot_close(0, fd);
-    if (rc != 0u || written != sizeof(rec)) {
-        gate_diag_set(3u, rc, written);
+    if (fx_z63_cfg_store(GATE_CFG_PATH, &rec, (uint32_t)sizeof(rec),
+                         &s_gate_save_diag) != 0)
         return Z63_GATE_ERR_STORE;
-    }
-    if (closed != 0u) {
-        gate_diag_set(4u, closed, written);
-        return Z63_GATE_ERR_STORE;
-    }
     return gate_verify_exact_record_readback(&rec);
 }
 

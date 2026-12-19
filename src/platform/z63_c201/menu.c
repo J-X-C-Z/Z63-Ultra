@@ -24,7 +24,10 @@
 #include "zh_font_loader.h"
 #include "af_overlay.h"
 #include "af_overlay_menu.h"
+#include "save_diag.h"
 #include "../../card_boot_native.h"
+
+extern const FxZ63SaveDiag *fx_z63_fenestra_gate_save_diag(void);
 
 enum {
     SETUP_PAGE = 690u,
@@ -838,6 +841,14 @@ static uint32_t append_u32(uint16_t *dst, uint32_t cap, uint32_t pos, uint32_t v
     }
     while (dlen > 0u && pos + 1u < cap)
         dst[pos++] = (uint16_t)(uint8_t)digits[--dlen];
+    dst[pos] = 0u;
+    return pos;
+}
+
+static uint32_t append_hex32(uint16_t *dst, uint32_t cap, uint32_t pos, uint32_t val) {
+    static const char hex[] = "0123456789ABCDEF";
+    for (uint32_t shift = 28u; shift < 32u && pos + 1u < cap; shift -= 4u)
+        dst[pos++] = (uint16_t)hex[(val >> shift) & 0xfu];
     dst[pos] = 0u;
     return pos;
 }
@@ -2741,7 +2752,14 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             case MASTER_STATUS_TEXT: {
                 const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;
                 if (ad->gate.last_result == Z63_GATE_ERR_STORE) {
-                    *text = status_store_error[li];
+                    const FxZ63SaveDiag *save = fx_z63_fenestra_gate_save_diag();
+                    uint32_t pos = append_u16(state->status_buf, 64u, 0u,
+                                              status_store_error[li]);
+                    pos = append_u16(state->status_buf, 64u, pos, u" s");
+                    pos = append_u32(state->status_buf, 64u, pos, save->step);
+                    pos = append_u16(state->status_buf, 64u, pos, u" r");
+                    (void)append_hex32(state->status_buf, 64u, pos, save->rc);
+                    *text = state->status_buf;
                     break;
                 }
                 if (!ad->gate.master_on) {
@@ -2759,6 +2777,14 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                     pos = append_u32(state->status_buf, 64u, pos, armed);
                     pos = append_u16(state->status_buf, 64u, pos, status_slash);
                     pos = append_u32(state->status_buf, 64u, pos, total);
+                    const FxZ63SaveDiag *save = fx_z63_fenestra_gate_save_diag();
+                    uint64_t now = fx_card_boot_clock_ms(0);
+                    if (save->age_ms && now >= save->age_ms) {
+                        pos = append_u16(state->status_buf, 64u, pos, u" \u5df2\u5b58");
+                        pos = append_u32(state->status_buf, 64u, pos,
+                                         (uint32_t)((now - save->age_ms) / 60000u));
+                        pos = append_u16(state->status_buf, 64u, pos, u"m");
+                    }
                     (void)append_u16(state->status_buf, 64u, pos,
                                      ad->font_armed ? status_misans : status_stock_font[li]);
                     *text = state->status_buf;

@@ -157,32 +157,8 @@ static int lut_cfg_write_record(const LutCfgRecord *rec)
         s_lut3d_save_diag.rc = 0u;
         return -1;
     }
-    int32_t fd = fx_z63_journal_native_open(FX_Z63_LUT3D_CFG_PATH, 0x301u, 0u);
-    if (fd < 0) {
-        s_lut3d_save_diag.step = 2u;
-        s_lut3d_save_diag.rc = (uint32_t)fd;
-        return -1;
-    }
-    uint32_t written = 0u;
-    uint32_t rc = fx_z63_journal_native_write(fd, rec,
-                                              (uint32_t)sizeof(*rec),
-                                              &written, 0);
-    uint32_t closed = fx_card_boot_close(0, fd);
-    if (rc != 0u || written != sizeof(*rec)) {
-        s_lut3d_save_diag.step = 3u;
-        s_lut3d_save_diag.rc = rc;
-        s_lut3d_save_diag.bytes = written;
-        return -1;
-    }
-    if (closed != 0u) {
-        s_lut3d_save_diag.step = 4u;
-        s_lut3d_save_diag.rc = closed;
-        return -1;
-    }
-    s_lut3d_save_diag.step = 0u;
-    s_lut3d_save_diag.rc = 0u;
-    s_lut3d_save_diag.bytes = written;
-    return 0;
+    return fx_z63_cfg_store(FX_Z63_LUT3D_CFG_PATH, rec, (uint32_t)sizeof(*rec),
+                            &s_lut3d_save_diag);
 }
 
 static int lut3d_name_suffix_ok(const char *name, size_t len)

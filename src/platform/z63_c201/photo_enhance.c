@@ -4,6 +4,7 @@
 #include "port.h"
 #include "storage_paths.h"
 #include "fenestra_memory.h"
+#include "save_diag.h"
 #include "../../card_boot_native.h"
 
 #define PHOTO_ENHANCE_RELEASE_ADDRESS UINT32_C(0x2026)
@@ -58,12 +59,9 @@ static uint32_t photo_cfg_read_raw(uint8_t *out, uint32_t capacity) {
 }
 
 static FxResult photo_cfg_write_raw(const uint8_t *data, uint32_t bytes) {
-    int32_t fd = fx_z63_journal_native_open(PHOTO_ENHANCE_CFG_PATH, 0x301u, 0u);
-    if (fd < 0) return FX_IO;
-    uint32_t written = 0u;
-    uint32_t rc = fx_z63_journal_native_write(fd, data, bytes, &written, 0);
-    (void)fx_card_boot_close(0, fd);
-    return rc == 0u && written == bytes ? FX_OK : FX_IO;
+    static FxZ63SaveDiag photo_save_diag;
+    return fx_z63_cfg_store(PHOTO_ENHANCE_CFG_PATH, data, bytes,
+                            &photo_save_diag) == 0 ? FX_OK : FX_IO;
 }
 #else
 extern uint32_t fx_test_z63_photo_enhance_cfg_read(uint8_t *, uint32_t);

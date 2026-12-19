@@ -18,7 +18,7 @@ class Z63FenestraGateTests(unittest.TestCase):
     def test_cfg_overwrite_flags_and_journal_exclusive(self):
         expected = {
             "src/platform/z63_c201/fenestra_gate.c":
-                "fx_z63_journal_native_open(GATE_CFG_PATH, 0x301u, 0u)",
+                "fx_z63_cfg_store(GATE_CFG_PATH, &rec, (uint32_t)sizeof(rec),",
             "src/platform/z63_c201/pixel_shift_file.c":
                 "fx_z63_journal_native_open(path, FX_Z63_NEFX_TEMP_OPEN_FLAGS, 0u)",
             "src/platform/z63_c201/debug_bridge.c":
@@ -26,6 +26,13 @@ class Z63FenestraGateTests(unittest.TestCase):
         }
         for rel, needle in expected.items():
             self.assertIn(needle, (ROOT / rel).read_text(encoding="utf-8"), rel)
+        # Stock never rewrites a config in place: delete, create (0x302), then
+        # rename over the old name so the create-commit path flushes the card.
+        store = (ROOT / "src/platform/z63_c201/save_diag.h").read_text(encoding="utf-8")
+        self.assertIn("fx_z63_journal_native_open(temp, 0x302u, 0u)", store)
+        self.assertIn("fx_z63_journal_native_remove(path)", store)
+        self.assertIn("fx_z63_pixel_card_rename(temp, path)", store)
+        self.assertNotIn("fx_z63_journal_native_open(path, 0x301u", store.split("#else")[0])
         self.assertIn(
             "#define FX_Z63_NEFX_TEMP_OPEN_FLAGS 0x301u",
             (ROOT / "src/platform/z63_c201/pixel_shift_file.h").read_text(encoding="utf-8"),

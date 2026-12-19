@@ -61,7 +61,7 @@ class PhotoEnhanceTests(unittest.TestCase):
         self.assertNotIn("DARK_CURRENT_ROW_TEXT, 0x7f61u", menu)
         self.assertIn("WAV_OPT_TEXT, 0x7f60u", menu)
         self.assertIn("WAV_OPT_TEXT + 1u, 0x7f61u", menu)
-        self.assertIn("fx_z63_journal_native_open(PHOTO_ENHANCE_CFG_PATH, 0x301u, 0u)",
+        self.assertIn("fx_z63_cfg_store(PHOTO_ENHANCE_CFG_PATH, data, bytes,",
                       photo_runtime)
         self.assertNotIn("0x101u", photo_runtime)
         fixed = "row->word[4] = (donor->word[4] & ~UINT32_C(0x221d)) | UINT32_C(0x40);"
