@@ -116,6 +116,8 @@ uint32_t fx_card_boot_close(void *ctx, int32_t fd)
     return (fd == 7 || fd == 9) ? 0u : 1u;
 }
 
+int fx_card_port_card_mounted(void) { return 1; }
+
 int32_t fx_z63_journal_native_open(const char *path, uint32_t flags,
                                    uint32_t attributes)
 {
