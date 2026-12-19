@@ -31,7 +31,6 @@ enum {
     VIDEO_PAGE = 0x10Au,
     MONITOR_PAGE = 0x193u,
     FENESTRA_PAGE = 0x7000u,
-    THANKS_PAGE = 0x701cu,
     H265_OPTION_PAGE = 0x7004u,
     NRAW_OPTION_PAGE = 0x7005u,
     DESQ_OPTION_PAGE = 0x7006u,
@@ -704,11 +703,18 @@ static uint32_t toggle_master(void *context) {
 static uint32_t one_click_all(void *context) {
     (void)context;
     FxZ63Menu *state = menu_state();
-    if (!state || !state->owner) return 0u;
+    if (!state || !state->owner || fx_z63_item51_record_busy()) return 0u;
+    /* set_feature is GATED while master is off, so a one-click on a fresh
+     * card must open the master switch first or the loop below does nothing. */
+    if (!fx_z63_item51_master(&state->owner->item51) &&
+        fx_z63_fenestra_gate_set_master(state->owner, 1) != Z63_GATE_OK)
+        return 0u;
     const z63_extension_gate_t *gate = &state->owner->fenestra_adapter.gate;
     for (uint32_t i = 0u; i < gate->count && i < Z63_GATE_MAX_FEATURES; ++i) {
         const z63_extension_entry_t *entry = &gate->entries[i];
+        /* Never auto-open the card-write switch; it stays an explicit choice. */
         if (entry->registered && entry->desc.id_code != Z63_FEATURE_NRAW_OPENGATE &&
+            entry->desc.id_code != Z63_FEATURE_CARD_WRITE &&
             (entry->desc.flags & Z63_EXT_FLAG_HIDDEN) == 0u)
             (void)fx_z63_fenestra_gate_set_feature(state->owner, entry->desc.id_code, 1);
     }
@@ -1530,7 +1536,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         {CAT_FOCUS_TEXT, 0x7ff5u, 1u, 0u, (uintptr_t)handled, FOCUS_CATEGORY_PAGE},
         {CAT_SYSTEM_TEXT, 0x7ff6u, 1u, 0u, (uintptr_t)handled, SYSTEM_CATEGORY_PAGE},
         {MASTER_STATUS_TEXT, 0x7ff2u, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
-        {THANKS_TEXT, 0x7ffbu, 1u, 0u, (uintptr_t)handled, THANKS_PAGE},
+        {THANKS_TEXT, 0x7ffbu, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
         {RESTORE_FACTORY_TEXT, 0x7ff7u, 0u, 0u, (uintptr_t)restore_factory, FENESTRA_PAGE},
     };
     const uint32_t main_help[10] = {
@@ -1538,6 +1544,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         MAIN_HELP_TEXT_BASE + 2u, MAIN_HELP_TEXT_BASE + 3u,
         MAIN_HELP_TEXT_BASE + 4u, MAIN_HELP_TEXT_BASE + 5u,
         MAIN_HELP_TEXT_BASE + 6u, MAIN_HELP_TEXT_BASE + 7u,
+        MAIN_HELP_TEXT_BASE + 8u, MAIN_HELP_TEXT_BASE + 9u,
     };
     if (fx_native_menu_build(&state->menu, &main_profile, FENESTRA_PAGE, FENESTRA_TEXT,
                              main_entries, (uint32_t)(sizeof(main_entries) / sizeof(*main_entries)), callbacks) != FX_OK ||
@@ -2619,19 +2626,22 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             *text = help[(uint32_t)id - VIDEO_HELP];
         } else if (id >= (int32_t)FEATURE_HELP_TEXT_BASE &&
                    id < (int32_t)MAIN_HELP_TEXT_END) {
-            static const uint16_t main_help[8u][2u][32u] = {
+            /* Row order of the Fenestra page, index 0 = master switch. */
+            static const uint16_t main_help[10u][2u][32u] = {
                 {u"关闭会隐藏扩展并恢复原厂行为", u"關閉即停用擴展，回到原廠"},
-                {u"显示启用数量、失败项和字体状态", u"顯示啟用數、失敗及字體"},
                 {u"高码率温控：原厂、预警或停录", u"高碼率溫控：原廠、預警或停錄"},
+                {u"一键开启全部可用的扩展功能", u"一鍵開啟全部可用的擴展功能"},
                 {u"管理RAW预存、照片画幅和曝光增强", u"管理RAW預存、相片畫幅和曝光增強"},
                 {u"管理视频编码、Log、LUT与反挤压", u"管理短片畫質、Log、LUT與反擠壓"},
                 {u"管理AF主体识别与AI模型切换", u"管理AF主體及AI模型"},
                 {u"管理快门声、调试桥与中文字体", u"管理快門聲、偵錯橋及字體"},
+                {u"显示启用数量、失败项和字体状态", u"顯示啟用數、失敗及字體"},
+                {u"查看项目鸣谢", u"查看項目鳴謝"},
                 {u"关闭全部扩展并恢复默认设置", u"關閉全部擴展，恢復預設設定"},
             };
             uint32_t hid = (uint32_t)id - (uint32_t)FEATURE_HELP_TEXT_BASE;
             *text = hid < 32u ? ext_feature_help(hid, li)
-                              : main_help[hid - 32u][li];
+                : hid - 32u < 10u ? main_help[hid - 32u][li] : u"";
         } else if (id >= (int32_t)CAT_ROW_TEXT_BASE && id < (int32_t)CAT_ROW_TEXT_END) {
             uint32_t slot_idx = (uint32_t)id - CAT_ROW_TEXT_BASE;
             const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;

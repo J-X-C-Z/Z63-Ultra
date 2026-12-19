@@ -1051,6 +1051,10 @@ int fx_z63_lut3d_apply_file(FxZ63PortState *port, uint32_t index)
     lut3d_set_error(0);
     atomic_store_explicit(&port->item51.lut3d_file_idx[log], index,
                           memory_order_release);
+    /* LOG3G10 cubes take Log-encoded input: force the curve to passthrough
+     * so the stock decode is not applied twice (grey/washed picture). */
+    if (log == FX_Z63_LOG_LOG3G10)
+        (void)fx_z63_item51_select_lut3d_kind(port, FX_Z63_LUT3D_KIND_PASSTHROUGH);
     /* Mirror into legacy slot index when it fits the short-name FXLUT2 slots. */
     uint32_t mirror_slot = index < FX_Z63_LUT3D_SLOTS &&
         text_cmp(port->item51.lut3d_file_name[index],
