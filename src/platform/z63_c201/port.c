@@ -2,6 +2,7 @@
 #include "../../card_boot_native.h"
 #include "card_boot_profile.h"
 #include "port.h"
+#include "z63_feature_catalog.h"
 #include "fenestra_gate.h"
 #include "ptp.h"
 #include "debug_bridge.h"
