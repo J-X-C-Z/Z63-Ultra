@@ -283,11 +283,17 @@ int fx_z63_item51_opengate(const FxZ63PortState *port, uint32_t file_type,
 
 int fx_z63_item51_opengate_row_allowed(const FxZ63PortState *port, uint32_t file_type,
                                        uint32_t row) {
+    (void)port;
+    (void)file_type;
+    (void)row;
+    return 0;
+#if 0
     if (!port || file_type != 6u || !fx_z63_item51_master(&port->item51))
         return 0;
     uint32_t kind = row_kind(row), rate = row_rate(row);
     return kind && opengate_rate_allowed(&port->item51, rate);
 }
+#endif
 
 uint32_t fx_z63_item51_opengate_row_id(uint32_t kind, uint32_t rate) {
     if (rate < FX_Z63_NRAW_RATE_59_94 || rate > FX_Z63_NRAW_RATE_24)
