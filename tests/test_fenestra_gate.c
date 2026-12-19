@@ -511,6 +511,11 @@ static void test_first_boot_and_gate(void)
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "wav_shutter"));
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "raw_quality"));
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "r3d_ne"));
+    assert(!z63_fenestra_adapter_feature_allowed(&adapter, "pixel_shift_merge"));
+    assert(!z63_fenestra_adapter_feature_allowed(&adapter, "camera.photo.pixel_shift"));
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_PIXEL_SHIFT));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_PIXEL_SHIFT, 1) ==
+           Z63_GATE_ERR_GATED);
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_RAW_QUALITY));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_RAW_QUALITY, 1) ==
            Z63_GATE_ERR_GATED);
