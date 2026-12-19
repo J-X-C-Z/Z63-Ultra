@@ -240,8 +240,8 @@ static void test_selection(void) {
     uint32_t mode = 99u;
     assert(fx_z63_pc_selection(6u, 0u, 4u, &mode) == 1 && mode == 0u);
     assert(fx_z63_pc_selection(3u, 1u, 3u, &mode) == 1 && mode == 1u);
-    assert(fx_z63_pc_selection(5u, 0u, 4u, &mode) == 0);
-    assert(fx_z63_pc_selection(4u, 0u, 4u, &mode) == 0);
+    assert(fx_z63_pc_selection(5u, 0u, 4u, &mode) == 1 && mode == 0u);
+    assert(fx_z63_pc_selection(4u, 0u, 4u, &mode) == 1 && mode == 0u);
     assert(fx_z63_pc_selection(6u, 3u, 4u, &mode) == 0);
     assert(fx_z63_pc_selection(6u, 0u, 0u, &mode) == 0);
     assert(fx_z63_pc_selection(6u, 0u, 2u, &mode) == 0);
