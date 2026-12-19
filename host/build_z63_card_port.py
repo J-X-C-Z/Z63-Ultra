@@ -650,6 +650,8 @@ def gyro_routes(original):
             "mov x0,x19",
             "bl fx_z63_gyro_evr_hook",
             "br x0",
+            "1:",
+            ".inst 0x14000009",
             f".size {gate_name},.-{gate_name}",
         ))
         # Installed after APP_READY by gyro_sidecar, never during boot.
