@@ -45,6 +45,7 @@ int fx_z63_photo_tools_menu_allowed(const struct FxZ63PortState *);
 int fx_z63_photo_tools_sdr_heif(const struct FxZ63PortState *);
 int fx_z63_photo_tools_raw_uncropped(const struct FxZ63PortState *);
 uint32_t fx_z63_photo_tools_image_area(const struct FxZ63PortState *);
+int fx_z63_photo_tools_ordinary_mode(const struct FxZ63PortState *);
 
 FxResult fx_z63_photo_tools_select_sdr(struct FxZ63PortState *, int heif);
 FxResult fx_z63_photo_tools_select_area(struct FxZ63PortState *, uint32_t area);

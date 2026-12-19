@@ -252,13 +252,30 @@ static void test_image_area_layout(void) {
     memcpy(stored, alert, sizeof(stored));
     assert(fx_z63_photo_image_area_layout(&out, &page, &desc, rows, events, alert,
                                           NULL, 3317u, FX_Z63_PHOTO_RAW_ROW_ID) == FX_OK);
-    assert(out.descriptor.count == 2u);
+    assert(out.descriptor.count == 3u);
     assert(out.rows[0].word[6] == 0x2a27u && out.rows[1].word[6] == 0x2d89u);
-    assert(out.rows[2].word[0] == 0u);
+    assert(out.rows[2].word[0] == 3317u);
+    assert(out.rows[2].word[2] == 0xffffu);
+    assert(out.rows[2].word[6] == FX_Z63_PHOTO_RAW_ROW_ID);
     assert(out.events[0] == events[0] && out.events[1] == events[1]);
+    assert(out.events[2] == (uintptr_t)out.handlers[0]);
     assert(memcmp(alert, stored, sizeof(stored)) == 0);
+    assert(out.handlers[0][5].event == 0x2b3u &&
+           out.handlers[0][5].callback != stored[5].callback &&
+           out.handlers[0][5].condition == 0u);
+    assert(out.handlers[0][6].event == 0x2b8u);
+    assert(out.handlers[0][10].event == 0x2dbu);
+    init_port();
+    uint32_t (*toggle)(void *) = (uint32_t (*)(void *))out.handlers[0][5].callback;
+    assert(toggle(NULL) == 1u);
+    assert(fx_z63_photo_tools_raw_uncropped(&host_port));
+    assert(toggle(NULL) == 1u);
+    assert(!fx_z63_photo_tools_raw_uncropped(&host_port));
+    setting_release = 3u;
+    assert(toggle(NULL) == 0u);
+    assert(!fx_z63_photo_tools_raw_uncropped(&host_port));
     assert(fx_z63_photo_image_area_layout(&out, &page, &desc, rows, events, alert,
-                                          NULL, 0u, FX_Z63_PHOTO_RAW_ROW_ID) == FX_OK);
+                                          NULL, 0u, FX_Z63_PHOTO_RAW_ROW_ID) == FX_ARGUMENT);
 }
 
 static void test_area_layout(void) {
