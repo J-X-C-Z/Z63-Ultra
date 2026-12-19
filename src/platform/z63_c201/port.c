@@ -63,6 +63,7 @@ FxResult fx_z63_card_port_attach(void) {
     if (fx_card_port_boot_aborted()) return FX_INTERRUPTED;
     if (!fx_card_port_card_mounted()) return FX_TIMEOUT;
     const uint64_t attach_began = fx_card_boot_clock_ms(0);
+    fx_z63_bootdiag_write("port_attach");
     FxZ63PortState *state = ensure_state();
     if (!state) return FX_BUDGET;
     fx_z63_timing_begin();
@@ -113,6 +114,7 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
     }
     uint64_t result = fx_z63_bootstrap_dispatch(message, synchronous);
     if (event == FX_BOOT_APP_READY && !fx_card_port_boot_aborted()) {
+        fx_z63_bootdiag_write("app_ready");
         FxZ63PortState *state = ensure_state();
         if (state) {
             const uint64_t app_began = fx_card_boot_clock_ms(0);
@@ -126,6 +128,7 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
                 fx_z63_photo_enhance_arm(state);
             fx_z63_timing_begin();
             fx_z63_menu_install(state);
+            fx_z63_bootdiag_write("menu_install");
 #if defined(__aarch64__)
             /* After the Port menu: Fn3 touches only stock sites it does not use. */
             fx_z63_fn3_boot(state);

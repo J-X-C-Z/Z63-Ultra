@@ -11,6 +11,21 @@ static const char *const k_names[FX_T_SLOTS] = {
     "settings", "attach_total", "app_gate", "menu_install", "app_total",
     "lut_cfg", "lut_cube", "lut_scan",
 };
+
+void fx_z63_bootdiag_write(const char *stage) {
+    if (!stage) stage = "unknown";
+    char text[96];
+    uint32_t n = 0u;
+    for (const char *p = "stage="; *p && n < sizeof(text) - 1u; ++p) text[n++] = *p;
+    for (const char *p = stage; *p && n < sizeof(text) - 1u; ++p) text[n++] = *p;
+    if (n < sizeof(text) - 1u) text[n++] = '\n';
+    text[n] = 0;
+    int32_t fd = fx_z63_journal_native_open("A:\\FENESTRA\\BOOTDIAG.TXT", 0x302u, 0u);
+    if (fd < 0) return;
+    uint32_t written = 0u;
+    (void)fx_z63_journal_native_write(fd, text, n, &written, 0);
+    (void)fx_card_boot_close(0, fd);
+}
 _Static_assert(sizeof(k_names) / sizeof(k_names[0]) == FX_T_SLOTS, "timing names match slots");
 
 void fx_z63_timing_begin(void) {

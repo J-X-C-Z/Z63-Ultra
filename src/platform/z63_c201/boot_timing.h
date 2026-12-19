@@ -23,6 +23,7 @@ enum {
 };
 
 /* Marks the start of a phase; fx_z63_timing_end(slot) stores its duration. */
+void fx_z63_bootdiag_write(const char *stage);
 void fx_z63_timing_begin(void);
 void fx_z63_timing_end(uint32_t slot);
 /* Absolute ms (uint32) for a value that is not a begin/end pair. */
