@@ -2430,6 +2430,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         static const uint16_t lut_err_input[2][48] = {
             {u"! 本模式 LUT 文件夹为空 (NLOG/SLOG3/LOG3G10): "},
             {u"! 本模式 LUT 資料夾為空 (NLOG/SLOG3/LOG3G10): "},
+        };
         static const uint16_t lut_photo_log_off[2][2][24] = {
             {u"✓ 照片 N-Log 关", u"照片 N-Log 关"},
             {u"✓ 照片 N-Log 關", u"照片 N-Log 關"},
