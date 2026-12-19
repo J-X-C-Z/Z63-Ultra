@@ -2019,7 +2019,13 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     }
     if (id >= (int32_t)FENESTRA_TEXT && id < (int32_t)VIDEO_HELP_END && state) {
         uint32_t li = language == 9 ? 1u : 0u;
-        if (id >= (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE &&
+        if (id == (int32_t)THERMAL_SWITCH_TEXT) {
+            uint32_t policy = FX_Z63_THERMAL_POLICY_STOCK;
+            if (fx_z63_fenestra_gate_feature_enabled(state->owner, Z63_FEATURE_THERMAL_STOP))
+                policy = fx_z63_item51_thermal_policy(state->owner);
+            if (policy >= FX_Z63_THERMAL_POLICY_COUNT) policy = FX_Z63_THERMAL_POLICY_STOCK;
+            *text = thermal_switch_txt[li][policy];
+        } else if (id >= (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE &&
             id < (int32_t)(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT)) {
             (void)fx_z63_af_overlay_menu_text(language, id, text, bytes);
             return;
