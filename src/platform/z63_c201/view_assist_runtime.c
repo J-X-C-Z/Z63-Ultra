@@ -403,18 +403,13 @@ static void va_custom_sync(uint32_t strength, uint32_t log_type, uint32_t kind)
     uint64_t bptr = aptr + 0x80u;
     for (uint32_t g = 0u; g < 3u; g++) {
         uint32_t base = 4u * g;
-        va_custom_matrix_ptrs[target][base + 0u] = mptr;
-        va_custom_matrix_ptrs[target][base + 1u] = mptr;
-        va_custom_matrix_ptrs[target][base + 2u] = (uint64_t)(uintptr_t)stock_m0_rear;
-        va_custom_matrix_ptrs[target][base + 3u] = (uint64_t)(uintptr_t)stock_m0_evf;
-        va_custom_curve_a_ptrs[target][base + 0u] = aptr;
-        va_custom_curve_a_ptrs[target][base + 1u] = aptr;
-        va_custom_curve_a_ptrs[target][base + 2u] = UINT64_C(0xa02811448);
-        va_custom_curve_a_ptrs[target][base + 3u] = UINT64_C(0xa028114c8);
-        va_custom_curve_b_ptrs[target][base + 0u] = bptr;
-        va_custom_curve_b_ptrs[target][base + 1u] = bptr;
-        va_custom_curve_b_ptrs[target][base + 2u] = (uint64_t)(uintptr_t)stock_b0_rear;
-        va_custom_curve_b_ptrs[target][base + 3u] = (uint64_t)(uintptr_t)stock_b0_evf;
+        /* Every variant slot carries the custom record so either stock select
+         * family (dev 0/1 IX table, dev 2/3 variant table) lands on it. */
+        for (uint32_t v = 0u; v < 4u; v++) {
+            va_custom_matrix_ptrs[target][base + v] = mptr;
+            va_custom_curve_a_ptrs[target][base + v] = aptr;
+            va_custom_curve_b_ptrs[target][base + v] = bptr;
+        }
     }
     atomic_store_explicit(&va_custom_strength, strength, memory_order_release);
     atomic_store_explicit(&va_custom_log, log_type, memory_order_release);
@@ -437,7 +432,10 @@ static uint64_t custom_table_ptr(uint64_t tables[2][12], uint32_t type)
     if (act > 1u)
         return 0u;
     uint32_t group = type < 3u ? type : 0u;
-    return (uint64_t)(uintptr_t)&tables[act][4u * group];
+    /* The join hook replaces one already-selected stock slot, so hand back
+     * one slot rather than the head of a table. */
+    uint32_t variant = FX_Z63_VA_VARIANT < 4u ? FX_Z63_VA_VARIANT : 0u;
+    return (uint64_t)(uintptr_t)&tables[act][4u * group + variant];
 }
 
 static int view_assist_active(const FxZ63PortState *port)

@@ -94,8 +94,8 @@ WINDOWS = (
     ("log.type.hlg_template", 0x441D4574, 0x110, "6610a2af6e9813d7e29758966d9c609747342963f2f60b89f9120e7d49d889eb"),
     ("log.type.cave_log3g10", 0x416F1000, 0x800, "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"),
     ("log.type.cave_slog3", 0x416F1800, 0x800, "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"),
-    ("viewassist.matrix_site", 0x402D8F7C, 0x10, "0a50f1a99fc569f9f6bdf674ce2ab103a0c7c5ed9a2aeacbe4cc1d413d97b495"),
-    ("viewassist.curve_site", 0x402D91D0, 0x10, "ff0de6cf1c65e1e407887787fe1b90ac1b6c4fd809bc59c322beb2d3274ab220"),
+    ("viewassist.matrix_site", 0x402D8EE4, 0x10, "021edf9958ad9927f278a0a6b777f7c5c3d02d046232e46745055996f12ea3b5"),
+    ("viewassist.curve_site", 0x402D9078, 0x10, "4a9c5bef21e10616286d2d173b0b43dd48b2be5f05ed3468be0fedcd9110f7f3"),
     ("viewassist.key_consumer_a", 0x406651DC, 0x60, "0c8f5e6294b8201a593030ef01b8d56f92e0ff580bfa5418378340091a4b57a0"),
     ("viewassist.key_consumer_b", 0x40665E58, 0x50, "282543ebbb6d1df1cbc972794cdb3ef1b1c214d3778b61beb2bfbd68500af3f5"),
     ("viewassist.key_consumer_c", 0x40671004, 0x50, "db5cef01e51d1917b4341d9061f506ba389850f27edef82282d34c07e642f8da"),
@@ -314,8 +314,10 @@ SITES = (
     ("movie.write_arm", 0x402E2704, 0x94000F5C, 0x402E6474, True),
     ("nlog.nr.r115", 0x403B0394, 0x94013E4F, 0x403FFCD0, True),
     ("nlog.nr.frame", 0x40F10F10, 0x9400329E, 0x40F1D988, True),
-    ("viewassist.matrix", 0x402D8F7C, 0x17FFFFD5, 0x402D8ED0, False),
-    ("viewassist.curve", 0x402D91D0, 0x17FFFFA4, 0x402D9060, False),
+    # Join points after every stock select path (dev 0/1 table and dev 2/3
+    # variant table) so a custom table reaches all four caller combinations.
+    ("viewassist.matrix", 0x402D8EE4, 0xD289C508, None, False),
+    ("viewassist.curve", 0x402D9078, 0xF9400135, None, False),
     ("bl.gain", 0x4116D294, 0x14000092, 0x4116D4DC, False),
     ("bl.publish", 0x4116A0D4, 0x97FFFE7B, 0x41169AC0, True),
     ("bl.pass", 0x40F3F858, 0x9408AB22, 0x4116A4E0, True),

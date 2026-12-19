@@ -6,7 +6,9 @@
 #define LUT_MAX_SIZE 33u
 #define LUT_MAX_ENTRIES (LUT_MAX_SIZE * LUT_MAX_SIZE * LUT_MAX_SIZE)
 #define LUT_LINE_MAX 255u
-#define LUT_READ_BUF 512u
+/* A 1 MB RED cube needed ~2000 card reads at 512 B; 8 KB cuts that ~16x while
+ * staying inside a native task stack (LutStream lives on the caller's stack). */
+#define LUT_READ_BUF 8192u
 
 static uint16_t s_table[2][LUT_MAX_ENTRIES * 3u];
 static _Atomic uint32_t s_active = UINT32_C(0xffffffff);
