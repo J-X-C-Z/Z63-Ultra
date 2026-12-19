@@ -14,7 +14,7 @@ static void clone_handlers(FxNativeEvent out[FX_Z63_PHOTO_HANDLER_EVENTS],
                            uintptr_t action) {
     for (uint32_t i = 0u; i < FX_Z63_PHOTO_HANDLER_EVENTS; ++i) {
         out[i] = original[i];
-        if (commit_event((uint32_t)original[i].event)) {
+        if (commit_event((uint32_t)original[i].event & 0xffffu)) {
             out[i].callback = action;
             out[i].condition = 0u;
         }
