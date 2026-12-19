@@ -119,6 +119,15 @@ LOG_DISPLAY_FLAGS = (
     '--defsym=fx_log_stock_value1=0x402f9140',
     '--defsym=fx_log_stock_value2=0x402f92f8',
 )
+PHOTO_ENHANCE_ROUTES = (
+    (0x403ffcd4, 0x14337dbf, 0, 'fx_z63_photo_exposure_gate'),
+    (0x406294a8, 0x34000080, 0, 'fx_z63_photo_lenr_gate'),
+)
+PHOTO_ENHANCE_FLAGS = (
+    '--defsym=fx_z63_photo_stock_set=0x410df3d0',
+    '--defsym=fx_z63_photo_stock_lenr_run=0x406294ac',
+    '--defsym=fx_z63_photo_stock_lenr_skip=0x406294b8',
+)
 
 RECORD_ROUTES = (
     (0x40e705bc, 0x9407592c, 1, 'fx_z63_record_resv_gate'),
@@ -499,6 +508,14 @@ def record_routes(original):
         routes.append((site, before, link, gate, False))
     return routes
 
+def photo_enhance_routes(original):
+    routes = []
+    for site, before, link, gate in PHOTO_ENHANCE_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 photo-enhance preimage differs at {site:#x}')
+        routes.append((site, before, link, gate, False))
+    return routes
+
 
 def nraw_routes(original):
     routes = []
@@ -699,6 +716,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(MOVIE_TRACE_FLAGS)
     routes.extend(nraw_routes(original))
     flags.extend(NRAW_FLAGS)
+    routes.extend(photo_enhance_routes(original))
+    flags.extend(PHOTO_ENHANCE_FLAGS)
     photo_code, photo_route_words = photo_routes(original)
     routes.extend(photo_route_words)
     if h265_quality:
@@ -825,6 +844,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/photo_crop.c', 'src/platform/z63_c201/photo_raw.c',
         'src/platform/z63_c201/photo_nef_writer.c',
         'src/platform/z63_c201/xmp_meta_core.c',
+        'src/platform/z63_c201/photo_enhance.c',
+        'src/platform/z63_c201/photo_enhance_routes.S',
+        'src/platform/z63_c201/photo_enhance_menu.c',
         'src/platform/z63_c201/opengate.c', 'src/platform/z63_c201/opengate_routes.S',
         'src/platform/z63_c201/imenu.c',
         'src/platform/z63_c201/desqueeze.c', 'src/platform/z63_c201/desqueeze_routes.S',
