@@ -78,6 +78,7 @@ extern int fx_test_z63_photo_preimage_ok;
 #define PHOTO_SDR_WORD_CAPACITY_B_MODE     UINT32_C(0xb942fe89)
 #define PHOTO_SDR_WORD_CTX_COPY_LOAD       UINT32_C(0xb943e288)
 #define PHOTO_SDR_WORD_CTX_COPY_STORE      UINT32_C(0xb902fe68)
+#define PHOTO_SDR_WORD_CTX_COPY_CALL       UINT32_C(0x940000f5)
 #define PHOTO_SDR_WORD_PLAN_MODE           UINT32_C(0xb9409288)
 #define PHOTO_SDR_WORD_PLAN_CMP            UINT32_C(0x7100051f)
 #define PHOTO_SDR_WORD_PLAN_CSET           UINT32_C(0x1a9f17f9)
@@ -123,8 +124,15 @@ extern int fx_test_z63_photo_preimage_ok;
     (*(const volatile uint32_t *)(uintptr_t)UINT64_C(address))
 
 #if defined(__aarch64__)
+static int photo_sdr_route_ok(void) {
+    uint32_t word = PHOTO_SDR_READ_WORD(0x41051cdc);
+    return (word >> 26) == UINT32_C(0x25) &&
+        word != PHOTO_SDR_WORD_CTX_COPY_CALL;
+}
+
 static int photo_sdr_preimage_ok(void) {
     return
+        photo_sdr_route_ok() &&
         PHOTO_SDR_READ_WORD(0x41040380) == PHOTO_SDR_WORD_DESCRIPTOR_COMBO &&
         PHOTO_SDR_READ_WORD(0x410403b4) == PHOTO_SDR_WORD_DESCRIPTOR_MODE &&
         PHOTO_SDR_READ_WORD(0x410403bc) == PHOTO_SDR_WORD_DESCRIPTOR_CMP &&
@@ -297,8 +305,7 @@ int fx_z63_photo_tools_menu_allowed(const FxZ63PortState *port) {
 
 int fx_z63_photo_tools_sdr_heif_wired(void) {
 #if defined(__aarch64__)
-    /* shortcut: no camera-accepted C2.01 SDR HEIF write hook, keep closed */
-    return 0;
+    return 1;
 #elif defined(FENESTRA_PHOTO_TOOLS_TEST)
     extern int fx_test_z63_photo_tools_sdr_wired;
     return fx_test_z63_photo_tools_sdr_wired != 0;
@@ -377,7 +384,22 @@ uint32_t fx_z63_photo_tools_sdr_chain_mode(const FxZ63PortState *port,
     if (dcf_type != FX_Z63_PHOTO_DCF_TYPE_HEIF ||
         container_job != FX_Z63_PHOTO_CONTAINER_HEIF)
         return stock_mode;
-    return FX_Z63_PHOTO_SDR_MODE_HEIF;}
+    return FX_Z63_PHOTO_SDR_MODE_HEIF;
+}
+
+uint32_t fx_z63_photo_tools_sdr_apply_ctx(void *ctx) {
+    if (!ctx) return FX_Z63_PHOTO_SDR_MODE_JPEG;
+    uint8_t *base = (uint8_t *)ctx;
+    volatile uint32_t *combo = (volatile uint32_t *)(void *)(
+        base + FX_Z63_PHOTO_CTX_COMBO_OFFSET);
+    volatile uint32_t *mode = (volatile uint32_t *)(void *)(
+        base + FX_Z63_PHOTO_CTX_MODE_OFFSET);
+    uint32_t stock = *mode;
+    uint32_t effective = fx_z63_photo_tools_sdr_effective_mode(
+        fx_z63_port_state(), stock, *combo);
+    if (effective != stock) *mode = effective;
+    return effective;
+}
 
 static int photo_common_selectable(FxZ63PortState *port) {
     return photo_admitted(port) && !fx_z63_item51_record_busy() && photo_preimage_ok();
