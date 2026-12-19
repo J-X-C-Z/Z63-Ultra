@@ -163,6 +163,49 @@ class Z63FenestraGateTests(unittest.TestCase):
             missing = [ch for ch in lit if ord(ch) >= 0x80 and ord(ch) not in sub0]
             self.assertEqual(missing, [], f"stock fid=2 missing glyph(s) for {name}: {lit}")
 
+    def test_fenestra_switch_labels_and_help_fit_misans_rows(self):
+        menu = (ROOT / "src/platform/z63_c201/menu.c").read_text(encoding="utf-8")
+
+        def literals(start, end):
+            block = menu[menu.index(start):menu.index(end, menu.index(start))]
+            return re.findall(r'u"([^"]*)"', block)
+
+        labels = literals("static const uint16_t labels[32u]",
+                          "static const uint16_t *ext_feature_help")
+        helps = literals("static const uint16_t help[32u]",
+                         "void fx_z63_menu_text")
+        main_help = literals("static const uint16_t main_help[8u]",
+                             "uint32_t hid =")
+        self.assertTrue(labels and helps and main_help)
+        self.assertTrue(all(len(text) < 16 for text in labels))
+        self.assertTrue(all(len(text) < 32 for text in helps + main_help))
+
+        rows = labels + [text + suffix for text in labels
+                         for suffix in (": 关闭", ": 關閉")]
+        checked = rows + helps + main_help
+
+        hif = Path(os.environ.get(
+            "FENESTRA_Z63_R5_HIF",
+            ROOT.parent / "brant" / "out" / "brant-r5.hif",
+        ))
+        if hif.is_file():
+            from check_zh_ui import hif_codepoints
+            cmap = hif_codepoints(hif.read_bytes())
+            missing = sorted({ch for text in checked for ch in text
+                              if ord(ch) >= 0x80 and ord(ch) not in cmap})
+            self.assertEqual(missing, [],
+                             f"Round 5 HIF missing menu UX glyphs: {''.join(missing)}")
+
+        from check_z63_wav_shutter_font import advances, find_ttf, MAX_LABEL_PX
+        ttf = find_ttf()
+        if ttf is None:
+            self.skipTest("MiSans TTF not found; set FENESTRA_MISANS_TTF")
+        missing, widths = advances(ttf, checked)
+        self.assertEqual(missing, [])
+        over = [(text, pixels) for text, _units, pixels in widths
+                if pixels > MAX_LABEL_PX]
+        self.assertEqual(over, [], f"menu UX text exceeds {MAX_LABEL_PX}px: {over}")
+
 
 if __name__ == "__main__":
     unittest.main()

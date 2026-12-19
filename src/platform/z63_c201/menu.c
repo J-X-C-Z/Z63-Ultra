@@ -131,6 +131,12 @@ _Static_assert(EXT_TEXT_END == FX_Z63_AF_OVERLAY_TEXT_BASE,
                "AF overlay text IDs follow the extension rows");
 _Static_assert(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT == CAT_PHOTO_TEXT,
                "category text IDs follow AF overlay text IDs");
+#define FEATURE_HELP_TEXT_BASE LUT_TEXT_END
+#define FEATURE_HELP_TEXT_END (FEATURE_HELP_TEXT_BASE + 32u)
+#define MAIN_HELP_TEXT_BASE FEATURE_HELP_TEXT_END
+#define MAIN_HELP_TEXT_END (MAIN_HELP_TEXT_BASE + 8u)
+_Static_assert(MAIN_HELP_TEXT_END <= TEXT_BANK_END,
+               "Fenestra help text IDs fit before text bank end");
 
 #include "video_native_menu.h"
 
@@ -419,6 +425,11 @@ static void video_pick(FxNativePage **nav) {
     uint32_t parent = video_parent(), row = fx_native_page_row_index(*nav);
     int grade = video_grade(parent), logs = video_logs(s->owner), grades = video_grades(s->owner);
     if (!video_admit(parent, row, logs, grades, fx_z63_item51_record_busy())) return;
+    if (video_raw(parent)) {
+        /* RAW tone keys only accept SDR (0) and N-Log (2); keep stock pick. */
+        VIDEO_FN(0x40590fc0u, void (*)(FxNativePage **))(nav);
+        return;
+    }
     uint32_t key = parent == HV10 ? FX_Z63_NLOG_NR_TONE_H265 : FX_Z63_PRO_RES_TONE_KEY;
     uint32_t type = parent == HV10 ? 3u : 4u;
     uint32_t tone = row == 4u || row == 6u ? 0u : row == 7u ? 1u : 2u;
@@ -448,6 +459,31 @@ static void video_pick(FxNativePage **nav) {
         VIDEO_FN(0x403fba54u, void (*)(uint32_t))(0x1388u);
         VIDEO_FN(0x403e6ea8u, void (*)(void))();
     }
+}
+
+/* Stock 0x40590218 refreshes the built-in ProRes HQ badge, but does not know
+ * about the added 422/LT/Proxy rows or Item 51 log selections. Reuse the same
+ * stock text-store and bind helpers with the spare right-value slot 4. */
+static uint64_t video_file_refresh(FxNativePage *p) {
+    uint64_t r = VIDEO_FN(0x40590218u, uint64_t (*)(FxNativePage *))(p);
+    FxZ63Menu *s = menu_state();
+    if (!s || !s->owner || p != &s->files.page) return r;
+    uint32_t log = 0u;
+    int log_ok = fx_z63_item51_log_type(s->owner, &log);
+    const char *badge = video_tone_badge(video_get(FX_Z63_PRO_RES_TONE_KEY), log_ok, log);
+    VIDEO_FN(0x404066c8u, uint64_t (*)(const char *, uint32_t, uint32_t))(
+        badge, 4u, 0x46u);
+    static const uint32_t ids[] = {PR_HQ, PR_STD, PR_STD + 1u, PR_STD + 2u};
+    for (unsigned i = 0u; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+        void *row = VIDEO_FN(0x4052c900u,
+                             void *(*)(FxNativePage *, uint32_t, uint32_t))(
+            p, ids[i], 0x4dc0u);
+        if (!row) continue;
+        VIDEO_FN(0x4040a028u, void (*)(void *))(row);
+        VIDEO_FN(0x404057c4u, void (*)(void *))(row);
+        VIDEO_FN(0x40409f44u, void (*)(void *, uint32_t, uint32_t))(row, 3u, 4u);
+    }
+    return r;
 }
 #undef VIDEO_FN
 #endif
@@ -921,6 +957,7 @@ static int build_category_menu(FxZ63Menu *state, FxNativeMenu *menu,
                                const uintptr_t callbacks[5]) {
     if (!state || !menu || !state->owner || !callbacks) return 0;
     FxNativeEntry entries[Z63_GATE_MAX_FEATURES + 1u];
+    uint32_t help[Z63_GATE_MAX_FEATURES + 1u];
     const z63_extension_gate_t *gate = &state->owner->fenestra_adapter.gate;
     uint32_t count = 0u;
     for (uint32_t i = 0u; i < gate->count && i < Z63_GATE_MAX_FEATURES; ++i) {
@@ -936,6 +973,7 @@ static int build_category_menu(FxZ63Menu *state, FxNativeMenu *menu,
         entries[count].value = 0u;
         entries[count].action = action;
         entries[count].next = page_id;
+        help[count] = FEATURE_HELP_TEXT_BASE + entry->desc.id_code;
         ++count;
     }
     entries[count].text = BACK_TEXT;
@@ -944,6 +982,7 @@ static int build_category_menu(FxZ63Menu *state, FxNativeMenu *menu,
     entries[count].value = 0u;
     entries[count].action = (uintptr_t)handled;
     entries[count].next = FENESTRA_PAGE;
+    help[count] = 0u;
     ++count;
     const FxNativeMenuProfile profile = {
         setup(), state->donor_row, state->navigation, state->nav_terminal,
@@ -951,8 +990,12 @@ static int build_category_menu(FxZ63Menu *state, FxNativeMenu *menu,
                  state->select_events[2], state->select_events[3]},
         0x712u, FENESTRA_PAGE,
     };
-    return fx_native_menu_build(menu, &profile, page_id, title_text,
-                                entries, count, callbacks) == FX_OK;
+    if (fx_native_menu_build(menu, &profile, page_id, title_text,
+                             entries, count, callbacks) != FX_OK)
+        return 0;
+    for (uint32_t i = 0u; i < count; ++i)
+        menu->rows[i].word[1] = help[i];
+    return 1;
 }
 
 static uint32_t nlog_nr_current(const FxZ63Menu *state) {
@@ -1454,6 +1497,12 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         {RESTORE_FACTORY_TEXT, 0x7ff7u, 0u, 0u, (uintptr_t)restore_factory, FENESTRA_PAGE},
         {BACK_TEXT, 0x7ff8u, 0u, 0u, (uintptr_t)handled, SETUP_PAGE},
     };
+    const uint32_t main_help[8] = {
+        MAIN_HELP_TEXT_BASE, MAIN_HELP_TEXT_BASE + 1u,
+        MAIN_HELP_TEXT_BASE + 2u, MAIN_HELP_TEXT_BASE + 3u,
+        MAIN_HELP_TEXT_BASE + 4u, MAIN_HELP_TEXT_BASE + 5u,
+        MAIN_HELP_TEXT_BASE + 6u, 0u,
+    };
     if (fx_native_menu_build(&state->menu, &main_profile, FENESTRA_PAGE, FENESTRA_TEXT,
                              main_entries, (uint32_t)(sizeof(main_entries) / sizeof(*main_entries)), callbacks) != FX_OK ||
         fx_native_menu_link(state->entry, state->navigation, main_profile.terminal, main_profile.select_events,
@@ -1461,6 +1510,8 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         fx_card_boot_release(0, state);
         return;
     }
+    for (uint32_t i = 0u; i < 8u; ++i)
+        state->menu.rows[i].word[1] = main_help[i];
     if (!build_category_menu(state, &state->photo_menu, PHOTO_CATEGORY_PAGE,
                              CAT_PHOTO_TITLE_TEXT, Z63_CATEGORY_PHOTO, callbacks) ||
         !build_category_menu(state, &state->video_category_menu, VIDEO_CATEGORY_PAGE,
@@ -1541,6 +1592,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         if (video_original(ft, 0) && video_original(tn, 1)) {
             video_build(&state->files, ft, (uintptr_t)video_file_entry, 0, PRORES_OPT_TEXT);
             video_build(&state->tones, tn, (uintptr_t)video_tone_entry, (uintptr_t)video_pick, LOG_OPT_TEXT);
+            state->files.callbacks[4] = (uintptr_t)video_file_refresh;
             video_bind_moves(&state->files, 0, (uintptr_t)video_move);
             video_bind_moves(&state->tones, 1, (uintptr_t)video_move);
             state->video_ready = 1u;
@@ -1978,31 +2030,67 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_FALSE_COLOR]     = {u"伪色显示",     u"偽色顯示"},
         [Z63_FEATURE_GYRO_GCSV]       = {u"陀螺仪导出",   u"陀螺儀匯出"},
         [Z63_FEATURE_H265_QUALITY]    = {u"H.265 码率",   u"H.265 碼率"},
-        [Z63_FEATURE_AI_MODEL_SWITCH] = {u"AI 主体模型",  u"AI 主體模型"},
+        [Z63_FEATURE_AI_MODEL_SWITCH] = {u"AI 对焦模型",  u"AI 對焦模型"},
         [Z63_FEATURE_NRAW_TIER]       = {u"N-RAW 画质",   u"N-RAW 畫質"},
         [Z63_FEATURE_NRAW_OPENGATE]   = {u"N-RAW Open Gate", u"N-RAW Open Gate"},
         [Z63_FEATURE_PAIRED_HDR]      = {u"HDR 配对曝光", u"HDR 配對曝光"},
         [Z63_FEATURE_PHOTO_PRESETS]   = {u"照片工具",     u"相片工具"},
-        [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 质量",  u"ProRes 品質"},
+        [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 422 档位", u"ProRes 422 檔位"},
         [Z63_FEATURE_R3D_NE]          = {u"R3D NE 录制",  u"R3D NE 錄製"},
         [Z63_FEATURE_RAW_QUALITY]     = {u"RAW 画质",     u"RAW 畫質"},
         [Z63_FEATURE_VIDEO_COLOR_LUT] = {u"Log/View Assist", u"Log/View Assist"},
-        [Z63_FEATURE_ZH_FONT]         = {u"MiSans 中文字库", u"MiSans 中文字庫"},
-        [Z63_FEATURE_RAW_PRECAPTURE]  = {u"RAW 预拍",       u"RAW 預拍"},
-        [Z63_FEATURE_WAV_SHUTTER]     = {u"WAV 快门声",     u"WAV 快門聲"},
+        [Z63_FEATURE_ZH_FONT]         = {u"MiSans 中文字体", u"MiSans 中文字體"},
+        [Z63_FEATURE_RAW_PRECAPTURE]  = {u"高速连拍 RAW",   u"高速預拍 RAW"},
+        [Z63_FEATURE_WAV_SHUTTER]     = {u"自定义快门声",   u"自定快門聲"},
         [Z63_FEATURE_NLOG_NR]         = {u"N-Log 高 ISO 降噪", u"N-Log 高 ISO 降噪"},
-        [Z63_FEATURE_LOG_TYPE]        = {u"Log 类型",      u"Log 類型"},
-        [Z63_FEATURE_VIEW_ASSIST]     = {u"View Assist",   u"View Assist"},
+        [Z63_FEATURE_LOG_TYPE]        = {u"Log 格式",      u"Log 格式"},
+        [Z63_FEATURE_VIEW_ASSIST]     = {u"Log 监看辅助",  u"Log 顯示"},
         [Z63_FEATURE_AF_SUBJECT_OVERLAY] = {u"单点 AF 主体叠加", u"單點 AF 主體疊加"},
-        [Z63_FEATURE_DESQUEEZE]       = {u"反挤压",         u"反擠壓"},
-        [Z63_FEATURE_DEBUG_BRIDGE]    = {u"调试桥",         u"偵錯橋"},
+        [Z63_FEATURE_DESQUEEZE]       = {u"变形反挤压监看", u"變形反擠壓顯示"},
+        [Z63_FEATURE_DEBUG_BRIDGE]    = {u"只读调试桥",     u"安全偵錯橋"},
         [Z63_FEATURE_PIXEL_SHIFT]     = {u"像素位移合成",   u"像素位移合成"},
-        [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片工具扩展",   u"相片工具擴展"},
-        [Z63_FEATURE_3D_LUT]          = {u"3D LUT",         u"3D LUT"},
+        [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片画幅与格式", u"相片畫幅與格式"},
+        [Z63_FEATURE_3D_LUT]          = {u"自定义 3D LUT",  u"卡上 3D LUT"},
     };
     if (id_code >= 1u && id_code < 32u && labels[id_code][li][0])
         return labels[id_code][li];
     return u"扩展功能";
+}
+
+static const uint16_t *ext_feature_help(uint32_t id_code, uint32_t li) {
+    static const uint16_t help[32u][2][32u] = {
+        [Z63_FEATURE_H265_QUALITY]    = {u"码率越低文件越小，按需选档",
+                                         u"碼率越低檔案越小，按需選檔"},
+        [Z63_FEATURE_AI_MODEL_SWITCH] = {u"对焦时可切原厂或鸟类AI模型",
+                                         u"對焦可切原廠或鳥類模型"},
+        [Z63_FEATURE_NRAW_TIER]       = {u"N-RAW录制档位越高码流越大",
+                                         u"N-RAW錄製檔位越高碼流越大"},
+        [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 422录制可选HQ/422/LT/Proxy",
+                                         u"ProRes 422錄製可選HQ/422/LT/Proxy"},
+        [Z63_FEATURE_ZH_FONT]         = {u"菜单用MiSans显示，关闭恢复原厂",
+                                         u"選單用MiSans顯示，關閉恢復原廠"},
+        [Z63_FEATURE_RAW_PRECAPTURE]  = {u"C15/C30连拍可选RAW和RAW+JPEG",
+                                         u"C15/C30預拍可選RAW和RAW+JPEG"},
+        [Z63_FEATURE_WAV_SHUTTER]     = {u"卡内WAV1-4做快门声，音量可选",
+                                         u"卡上WAV1-4做快門聲，音量可選"},
+        [Z63_FEATURE_NLOG_NR]         = {u"高感光度拍摄时选择降噪档位",
+                                         u"高感光度可選降噪檔位"},
+        [Z63_FEATURE_LOG_TYPE]        = {u"录制视频可选N-Log/S-Log3/Log3G10",
+                                         u"錄製短片可選N-Log/S-Log3/Log3G10"},
+        [Z63_FEATURE_VIEW_ASSIST]     = {u"Log拍摄时屏幕按正常色彩监看",
+                                         u"用Log可在屏幕正常顯示"},
+        [Z63_FEATURE_PHOTO_TOOLS]     = {u"当前仍用原厂画幅和格式，不新增",
+                                         u"仍用原廠畫幅和格式，不新增"},
+        [Z63_FEATURE_DESQUEEZE]       = {u"变形镜头时按倍率还原屏幕监看",
+                                         u"變形按倍率改變屏幕顯示"},
+        [Z63_FEATURE_DEBUG_BRIDGE]    = {u"USB/PTP只读查看，写入会被拒绝",
+                                         u"USB/PTP只可查看，不改設定"},
+        [Z63_FEATURE_3D_LUT]          = {u"用卡上LUT给视频监看或录制套色",
+                                         u"卡上LUT供短片顯示或錄製套色"},
+    };
+    if (id_code < 32u && help[id_code][li][0])
+        return help[id_code][li];
+    return u"";
 }
 
 void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint32_t *bytes) {
@@ -2041,10 +2129,10 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     };
     static const uint16_t h265_title[] = u"H.265 码率";
     static const uint16_t nraw_title[] = u"N-RAW 画质";
-    static const uint16_t desq_title[] = u"变形镜头反压缩";
-    static const uint16_t log_title[] = u"Log 类型";
+    static const uint16_t desq_title[] = u"变形反挤压";
+    static const uint16_t log_title[] = u"Log 格式";
     static const uint16_t nlonr_title[] = u"高 ISO 降噪";
-    static const uint16_t va_title[] = u"View Assist";
+    static const uint16_t va_title[] = u"Log 监看辅助";
     static const uint16_t prores_title[] = u"ProRes 422 视频质量";
     static const uint16_t h265_row[5][24] = {
         u"H.265 码率: 100%", u"H.265 码率: 60%", u"H.265 码率: 45%",
@@ -2057,11 +2145,11 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         [FX_Z63_NRAW_HIGH] = u"N-RAW 画质: 高画质",
     };
     static const uint16_t desq_row[8][24] = {
-        u"变形反压缩: 关闭", u"变形反压缩: 1.25倍", u"变形反压缩: 1.30倍", u"变形反压缩: 1.33倍",
-        u"变形反压缩: 1.50倍", u"变形反压缩: 1.60倍", u"变形反压缩: 1.80倍", u"变形反压缩: 2.00倍",
+        u"变形反挤压: 关闭", u"变形反挤压: 1.25倍", u"变形反挤压: 1.30倍", u"变形反挤压: 1.33倍",
+        u"变形反挤压: 1.50倍", u"变形反挤压: 1.60倍", u"变形反挤压: 1.80倍", u"变形反挤压: 2.00倍",
     };
     static const uint16_t log_row[3][24] = {
-        u"Log 类型: N-Log", u"Log 类型: S-Log3", u"Log 类型: Log3G10",
+        u"Log 格式: N-Log", u"Log 格式: S-Log3", u"Log 格式: Log3G10",
     };
     static const uint16_t prores_row[4][28] = {
         u"ProRes 质量: HQ", u"ProRes 质量: Standard",
@@ -2122,8 +2210,9 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             {u"✓ 開啟", u"開啟"},
         },
     };
-    static const uint16_t prores_choice[4][18] = {
-        u"ProRes 422 HQ", u"ProRes 422", u"ProRes 422 LT", u"ProRes 422 Proxy",
+    static const uint16_t prores_choice[4][32] = {
+        u"ProRes 422 HQ 10-bit (MOV)", u"ProRes 422 10-bit (MOV)",
+        u"ProRes 422 LT 10-bit (MOV)", u"ProRes 422 Proxy 10-bit (MOV)",
     };
     static const uint32_t nraw_option_tier[4] = {
         FX_Z63_NRAW_HIGH, FX_Z63_NRAW_FINE, FX_Z63_NRAW_NORMAL, FX_Z63_NRAW_BASIC,
@@ -2336,7 +2425,8 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         *bytes = length * (uint32_t)sizeof(uint16_t);
         return;
     }
-    if (id >= (int32_t)FENESTRA_TEXT && id < (int32_t)VIDEO_HELP_END && state) {
+    if (state && ((id >= (int32_t)FENESTRA_TEXT && id < (int32_t)VIDEO_HELP_END) ||
+                  (id >= (int32_t)FEATURE_HELP_TEXT_BASE && id < (int32_t)MAIN_HELP_TEXT_END))) {
         uint32_t li = language == 9 ? 1u : 0u;
         if (id >= (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE &&
             id < (int32_t)(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT)) {
@@ -2357,6 +2447,20 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 u"后期调色时选用 S-Log3。", u"后期调色时选用 Log3G10。",
             };
             *text = help[(uint32_t)id - VIDEO_HELP];
+        } else if (id >= (int32_t)FEATURE_HELP_TEXT_BASE &&
+                   id < (int32_t)MAIN_HELP_TEXT_END) {
+            static const uint16_t main_help[8u][2u][32u] = {
+                {u"关闭会隐藏扩展并恢复原厂行为", u"關閉即停用擴展，回到原廠"},
+                {u"显示启用数量、失败项和字体状态", u"顯示啟用數、失敗及字體"},
+                {u"管理RAW预存、照片画幅和曝光增强", u"管理RAW預存、相片畫幅和曝光增強"},
+                {u"管理视频编码、Log、LUT与反挤压", u"管理短片畫質、Log、LUT與反擠壓"},
+                {u"管理AF主体识别与AI模型切换", u"管理AF主體及AI模型"},
+                {u"管理快门声、调试桥与中文字体", u"管理快門聲、偵錯橋及字體"},
+                {u"关闭全部扩展并恢复默认设置", u"關閉全部擴展，恢復預設設定"},
+            };
+            uint32_t hid = (uint32_t)id - (uint32_t)FEATURE_HELP_TEXT_BASE;
+            *text = hid < 32u ? ext_feature_help(hid, li)
+                              : main_help[hid - 32u][li];
         } else if (id >= (int32_t)CAT_ROW_TEXT_BASE && id < (int32_t)CAT_ROW_TEXT_END) {
             uint32_t slot_idx = (uint32_t)id - CAT_ROW_TEXT_BASE;
             const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;

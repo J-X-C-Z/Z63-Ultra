@@ -581,6 +581,16 @@ static uint32_t category_row(FxNativeMenu *menu, const uint16_t *needle) {
     return 0xffffffffu;
 }
 
+static const uint16_t *category_help(FxNativeMenu *menu, const uint16_t *needle) {
+    static const uint16_t empty[] = u"";
+    uint32_t row = category_row(menu, needle);
+    if (row == 0xffffffffu) return empty;
+    const uint16_t *text = 0;
+    uint32_t bytes = 0u;
+    fx_z63_menu_text(1, (int32_t)menu->rows[row].word[1], &text, &bytes);
+    return bytes ? text : empty;
+}
+
 static void native_video_test(void) {
     struct { FxNativeDescriptor d; uint64_t tail[2]; } stock = {0};
     FxNativeRow rows[10] = {0};
@@ -611,6 +621,8 @@ static void native_video_test(void) {
     for (unsigned i = 4; i <= 6; i++) {
         assert(video_grade(v.rows[i].word[6]) == (int)i - 3);
         assert(v.events[i] == (uintptr_t)v.actions);
+        assert((v.rows[i].word[4] & UINT32_C(0x0d)) == UINT32_C(0x0d));
+        assert((v.rows[i].word[4] & UINT32_C(0x2210)) == 0u);
     }
     for (unsigned i = 0; i < 13; i++) assert(v.rows[i].word[6] != 11837u);
     assert(v.actions[6].callback == 0x403c2c5c && v.actions[6].next == 0x117);
@@ -639,10 +651,27 @@ static void native_video_test(void) {
     assert(v.events[0] == events[0] && ev[2].callback == 0x40590d74);
     for (unsigned i = 9; i < 13; ++i)
         assert(video_help_id(v.rows[i].word[6], 3469) == 3472u + (i - 9u) % 2u);
+    for (unsigned i = 9; i < 13; ++i)
+        assert((v.rows[i].word[4] & UINT32_C(0x0d)) == 0u);
+    assert(strcmp(video_tone_badge(0u, 0, 0u), "SDR") == 0);
+    assert(strcmp(video_tone_badge(1u, 0, 0u), "SDR") == 0);
+    assert(strcmp(video_tone_badge(2u, 0, 0u), "N-Log") == 0);
+    assert(strcmp(video_tone_badge(2u, 1, 0u), "N-Log") == 0);
+    assert(strcmp(video_tone_badge(2u, 1, 1u), "S-Log3") == 0);
+    assert(strcmp(video_tone_badge(2u, 1, 2u), "Log3G10") == 0);
+    assert(strcmp(video_tone_badge(2u, 0, 1u), "N-Log") == 0);
     assert(video_admit(PR_STD, 10, 1, 1, 0) && video_admit(HV10, 12, 1, 0, 0));
     assert(!video_admit(PR_STD, 10, 1, 0, 0) && !video_admit(PR_STD, 10, 1, 1, 1));
     assert(!video_admit(PR_HQ, 9, 0, 1, 0) && !video_admit(HV10, 10, 1, 1, 0));
     assert(!video_admit(0x3184, 9, 1, 1, 0) && !video_admit(11837, 4, 1, 1, 0));
+    /* RAW file types keep only stock rows: N-RAW 0/1, ProRes RAW 2/3. */
+    assert(video_admit(NRAW_FILE, 0, 1, 1, 0) && video_admit(NRAW_FILE, 1, 1, 1, 0));
+    assert(video_admit(PRORES_RAW_FILE, 2, 1, 1, 0) &&
+           video_admit(PRORES_RAW_FILE, 3, 1, 1, 0));
+    assert(!video_admit(NRAW_FILE, 2, 1, 1, 0) && !video_admit(NRAW_FILE, 9, 1, 1, 0));
+    assert(!video_admit(PRORES_RAW_FILE, 0, 1, 1, 0) &&
+           !video_admit(PRORES_RAW_FILE, 10, 1, 1, 0));
+    assert(!video_admit(NRAW_FILE, 0, 1, 1, 1));
 }
 
 int main(void) {
@@ -712,6 +741,16 @@ int main(void) {
     assert(u16_eq(txt, u"对焦与模型 >"));
     fx_z63_menu_text(1, (int32_t)fen_rows[5].word[0], &txt, &txt_bytes);
     assert(u16_eq(txt, u"系统与调试 >"));
+    static const uint16_t *const main_help[] = {
+        u"关闭会隐藏扩展并恢复原厂行为", u"显示启用数量、失败项和字体状态",
+        u"管理RAW预存、照片画幅和曝光增强", u"管理视频编码、Log、LUT与反挤压",
+        u"管理AF主体识别与AI模型切换", u"管理快门声、调试桥与中文字体",
+        u"关闭全部扩展并恢复默认设置",
+    };
+    for (uint32_t i = 0u; i < sizeof(main_help) / sizeof(main_help[0]); ++i) {
+        fx_z63_menu_text(1, (int32_t)fen_rows[i].word[1], &txt, &txt_bytes);
+        assert(txt_bytes && u16_eq(txt, main_help[i]));
+    }
 
     FxNativePage *photo_page = fx_z63_menu_page(2u, 0x7014u);
     FxNativePage *video_cat_page = fx_z63_menu_page(2u, 0x7015u);
@@ -734,15 +773,17 @@ int main(void) {
     assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 3u);
     assert(category_row((FxNativeMenu *)photo_page, u"RAW 画质") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)photo_page, u"像素位移合成") == 0xffffffffu);
-    assert(category_row((FxNativeMenu *)photo_page, u"照片工具扩展") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)photo_page, u"高速连拍 RAW") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)photo_page, u"照片画幅与格式") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"R3D NE 录制") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"H.265 码率") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)video_cat_page, u"自定义 3D LUT") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"WAV 快门声") == 0xffffffffu);
-    assert(category_row((FxNativeMenu *)system_page, u"调试桥") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)system_page, u"只读调试桥") != 0xffffffffu);
     {
         FxNativeMenu *sys_menu = (FxNativeMenu *)system_page;
-        uint32_t dbg_row = category_row(sys_menu, u"调试桥");
+        uint32_t dbg_row = category_row(sys_menu, u"只读调试桥");
         assert(dbg_row != 0xffffffffu);
         /* Menu toggle OFF revokes; ON opens ptp.enabled without the module UI. */
         assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
@@ -759,6 +800,28 @@ int main(void) {
         assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
         assert(state1.debug.enabled == 1u && atomic_load(&state1.ptp.enabled) == 1u);
     }
+    assert(category_row((FxNativeMenu *)focus_page, u"AI 对焦模型") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)system_page, u"只读调试桥") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)system_page, u"MiSans 中文字体") != 0xffffffffu);
+    struct { FxNativePage *page; const uint16_t *label; const uint16_t *help; } help_rows[] = {
+        { photo_page, u"高速连拍 RAW", u"C15/C30连拍可选RAW和RAW+JPEG" },
+        { photo_page, u"照片画幅与格式", u"当前仍用原厂画幅和格式，不新增" },
+        { video_cat_page, u"H.265 码率", u"码率越低文件越小，按需选档" },
+        { video_cat_page, u"N-RAW 画质", u"N-RAW录制档位越高码流越大" },
+        { video_cat_page, u"ProRes 422 档位",
+          u"ProRes 422录制可选HQ/422/LT/Proxy" },
+        { video_cat_page, u"N-Log 高 ISO 降噪", u"高感光度拍摄时选择降噪档位" },
+        { video_cat_page, u"Log 格式", u"录制视频可选N-Log/S-Log3/Log3G10" },
+        { video_cat_page, u"Log 监看辅助", u"Log拍摄时屏幕按正常色彩监看" },
+        { video_cat_page, u"变形反挤压监看", u"变形镜头时按倍率还原屏幕监看" },
+        { video_cat_page, u"自定义 3D LUT", u"用卡上LUT给视频监看或录制套色" },
+        { focus_page, u"AI 对焦模型", u"对焦时可切原厂或鸟类AI模型" },
+        { system_page, u"只读调试桥", u"USB/PTP只读查看，写入会被拒绝" },
+        { system_page, u"MiSans 中文字体", u"菜单用MiSans显示，关闭恢复原厂" },
+    };
+    for (uint32_t i = 0u; i < sizeof(help_rows) / sizeof(help_rows[0]); ++i)
+        assert(u16_eq(category_help((FxNativeMenu *)help_rows[i].page,
+                                    help_rows[i].label), help_rows[i].help));
     assert(fx_z63_menu_page(2u, FX_Z63_PHOTO_SDR_PAGE) == 0);
 
     FxNativeDescriptor *setup_desc = (FxNativeDescriptor *)(uintptr_t)g_setup_page.descriptor;
@@ -774,13 +837,13 @@ int main(void) {
     fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
     assert(u16_eq(txt, u"单点 AF 主体叠加: 关闭"));
     fx_z63_menu_text(1, 3338, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"Log 类型: Log3G10"));
+    assert(u16_eq(txt, u"Log 格式: Log3G10"));
     fx_z63_menu_text(1, 3339, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"Log 类型"));
+    assert(u16_eq(txt, u"Log 格式"));
     fx_z63_menu_text(1, 3340, &txt, &txt_bytes);
     assert(u16_eq(txt, u"高 ISO 降噪"));
     fx_z63_menu_text(1, 3341, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"View Assist"));
+    assert(u16_eq(txt, u"Log 监看辅助"));
     const uint16_t *help[] = {u"画质与文件大小均衡。", u"码率较低，文件较小。", u"低码率，适合代理剪辑。",
                               u"后期调色时选用 S-Log3。", u"后期调色时选用 Log3G10。"};
     for (int i = 0; i < 5; ++i) {
@@ -818,11 +881,11 @@ int main(void) {
     assert(u16_eq(txt, u"H.265 码率: 100%"));
     assert(fx_z63_menu_font(1, (int32_t)vrows[10].word[0]) == Z63_FONT_FID_ZH_CN);
     fx_z63_menu_text(1, (int32_t)vrows[11].word[0], &txt, &txt_bytes);
-    assert(u16_eq(txt, u"变形反压缩: 1.50倍"));
+    assert(u16_eq(txt, u"变形反挤压: 1.50倍"));
     assert(fx_z63_menu_font(1, (int32_t)vrows[11].word[0]) == Z63_FONT_FID_ZH_CN);
     assert(!fx_z63_menu_page(2u, 0x7007u) && !fx_z63_menu_page(2u, 0x700au));
     fx_z63_menu_text(1, 3305, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"ProRes 422 LT"));
+    assert(u16_eq(txt, u"ProRes 422 LT 10-bit (MOV)"));
     fx_z63_menu_text(1, 3344, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Log3G10"));
     FxNativePage *h265_opt_page = fx_z63_menu_page(2u, 0x7004u);
@@ -1181,7 +1244,7 @@ int main(void) {
     fx_z63_menu_text(1, 3290, &txt, &txt_bytes);
     assert(u16_eq(txt, u"H.265 码率: 100%"));
     fx_z63_menu_text(1, 3292, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"变形反压缩: 关闭"));
+    assert(u16_eq(txt, u"变形反挤压: 关闭"));
 
     /* 6. Legacy FXGT1 record migrates master and keeps all features enabled. */
     g_gate_cfg_present = 1;
