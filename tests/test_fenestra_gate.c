@@ -442,6 +442,17 @@ static void test_catalog(void)
         }
     }
     assert(pixel_shift);
+    int custom_lut = 0;
+    for (size_t i = 0u; i < count; ++i) {
+        if (strcmp(catalog[i].id, "item51.custom_lut") == 0) {
+            assert(i == 25u);
+            assert(catalog[i].id_code == Z63_FEATURE_3D_LUT);
+            assert(catalog[i].id_code == 27u);
+            assert((catalog[i].flags & Z63_EXT_FLAG_HIDDEN) == 0u);
+            custom_lut = 1;
+        }
+    }
+    assert(custom_lut);
     static const char *const hidden_ids[] = {
         "battery_guard", "cfgmenu", "compose", "false_color", "gyro_gcsv",
         "paired_hdr", "photo_presets", "r3d_ne", "raw_quality", "video_color_lut",
@@ -460,7 +471,8 @@ static void test_catalog(void)
     static const char *const visible_ids[] = {
         "h265_quality", "ai_model_switch", "nraw_tier", "prores_ctrl",
         "zh_font", "raw_precapture", "item51.nlog_nr", "item51.log_type",
-        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools"
+        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools",
+        "item51.custom_lut"
     };
     for (size_t k = 0u; k < sizeof(visible_ids) / sizeof(visible_ids[0]); ++k) {
         int found = 0;
@@ -472,7 +484,7 @@ static void test_catalog(void)
         }
         assert(found);
     }
-    assert(catalog_mask(0) == UINT32_C(0x13ec4e0));
+    assert(catalog_mask(0) == UINT32_C(0x33ec4e0));
     assert(catalog_mask(1) == UINT32_C(0xc13b1f));
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }

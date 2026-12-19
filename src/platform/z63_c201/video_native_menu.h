@@ -12,7 +12,7 @@ typedef struct {
     uint64_t tail[2];
     FxNativeRow rows[13];
     uintptr_t events[13], callbacks[5];
-    FxNativeEvent actions[16], stock[2][16];
+    FxNativeEvent actions[16], log_events[16], stock[2][16];
 } VideoList;
 
 static inline uint32_t video_hash(const void *data, size_t n) {
@@ -60,10 +60,25 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
             e->next = VIDEO_TONE;
         }
     }
+    memcpy(v->log_events, v->actions, sizeof(v->log_events));
+    if (tone) {
+        for (unsigned i = 0; i < 16; i++) {
+            uint32_t event = (uint32_t)v->log_events[i].event & 0xffffu;
+            if (event == 0x2ccu || event == 0x2dbu) {
+                v->log_events[i].callback = pick;
+                v->log_events[i].condition = 0u;
+                v->log_events[i].next = 0x7019u; /* LUT_OPTION_PAGE */
+            }
+        }
+    }
     for (unsigned i = 0; i < d->count; i++) {
         unsigned j = !tone && i > donor ? i + 3u : i;
         v->rows[j] = rows[i];
         v->events[j] = (tone ? i >= 4u : i == donor) ? (uintptr_t)v->actions : events[i];
+        if (tone && (i == 5u || i == 8u)) {
+            v->rows[j].word[4] |= UINT32_C(0x40);
+            v->events[j] = (uintptr_t)v->log_events;
+        }
     }
     const uint32_t ids[] = {PR_SLOG, PR_SLOG + 1u, HV_SLOG, HV_LOG3};
     for (unsigned i = 0; i < (tone ? 4u : 3u); i++) {
@@ -71,8 +86,10 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
         v->rows[j] = rows[tone && i >= 2u ? 8u : donor];
         v->rows[j].word[0] = text + 1u + (tone ? i % 2u : i);
         v->rows[j].word[4] &= ~UINT32_C(0x221d);
+        if (tone)
+            v->rows[j].word[4] |= UINT32_C(0x40);
         v->rows[j].word[6] = tone ? ids[i] : PR_STD + i;
-        v->events[j] = (uintptr_t)v->actions;
+        v->events[j] = tone ? (uintptr_t)v->log_events : (uintptr_t)v->actions;
     }
     v->desc.count = 13u;
 }
@@ -92,6 +109,13 @@ static inline void video_bind_moves(VideoList *v, int tone, uintptr_t move) {
         for (unsigned i = 0; i < 16; ++i) {
             if (ev[i].callback == (tone ? 0x40590d74u : 0x40590464u) ||
                 ev[i].callback == (tone ? 0x40590f50u : 0x405904fcu)) ev[i].callback = move;
+        }
+    }
+    if (tone) {
+        for (unsigned i = 0; i < 16; ++i) {
+            if (v->log_events[i].callback == 0x40590d74u ||
+                v->log_events[i].callback == 0x40590f50u)
+                v->log_events[i].callback = move;
         }
     }
 }

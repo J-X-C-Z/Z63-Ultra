@@ -287,15 +287,18 @@ static void test_layout(void) {
         .nraw_row = 0x7f40u, .h265_row = 0x7f41u, .desq_row = 0x7f42u,
         .prores_row = 0x7f43u,
         .log_row = 0x7f44u,
+        .lut_row = 0x7f45u,
         .nraw_text = 1000u, .h265_text = 1001u, .desq_text = 1002u,
         .prores_text = 1004u,
         .log_text = 1003u,
+        .lut_text = 1005u,
         .terminal = 0x3f2u, .nraw_page = 0x7005u,
         .h265_page = 0x7004u, .desq_page = 0x7006u,
         .prores_page = 0x7007u,
         .log_page = 0x700au, .nlog_nr_page = 0x7009u,
+        .lut_page = 0x7019u,
         .action = (uintptr_t)dummy_action,
-        .include_log = 1, .enable_nlog_nr = 1,
+        .include_log = 1, .enable_nlog_nr = 1, .include_lut = 1,
     };
     uint32_t count = 0u;
     assert(fx_z63_video_layout(rows, events, handlers, stock_rows, stock_events,
@@ -304,27 +307,30 @@ static void test_layout(void) {
     assert(rows[9].word[0] == 1000u && rows[9].word[6] == 0x7f40u);
     assert(rows[10].word[0] == 1001u && rows[11].word[0] == 1002u &&
            rows[12].word[0] == 1004u && rows[12].word[6] == 0x7f43u &&
-           rows[13].word[0] == 1003u && rows[13].word[6] == 0x7f44u);
-    for (uint32_t r = 9u; r <= 13u; ++r) {
+           rows[13].word[0] == 1003u && rows[13].word[6] == 0x7f44u &&
+           rows[14].word[0] == 1005u && rows[14].word[6] == 0x7f45u);
+    for (uint32_t r = 9u; r <= 14u; ++r) {
         assert((rows[r].word[4] & UINT32_C(0x221d)) == 0u);
         assert((rows[r].word[4] & UINT32_C(0x40)) == UINT32_C(0x40));
         assert(rows[r].word[4] == UINT32_C(0x00101040));
         assert(rows[r].word[5] == 0xffffu);
     }
-    assert(rows[14].word[0] == stock_rows[10].word[0]);
+    assert(rows[15].word[0] == stock_rows[10].word[0]);
     assert(events[9] == (uintptr_t)handlers[FX_Z63_HANDLER_NRAW]);
     assert(events[10] == (uintptr_t)handlers[FX_Z63_HANDLER_H265]);
     assert(events[11] == (uintptr_t)handlers[FX_Z63_HANDLER_DESQ]);
     assert(events[12] == (uintptr_t)handlers[FX_Z63_HANDLER_PRORES]);
     assert(events[13] == (uintptr_t)handlers[FX_Z63_HANDLER_LOG]);
-    assert(events[14] == stock_events[10]);
-    assert(events[23] == (uintptr_t)handlers[FX_Z63_HANDLER_NLOG_NR]);
+    assert(events[14] == (uintptr_t)handlers[FX_Z63_HANDLER_LUT3D]);
+    assert(events[15] == stock_events[10]);
+    assert(events[24] == (uintptr_t)handlers[FX_Z63_HANDLER_NLOG_NR]);
     assert(handlers[0][0].callback == (uintptr_t)dummy_action);
     assert(handlers[0][0].next == 0x7005u);
     assert(handlers[1][0].next == 0x7004u);
     assert(handlers[2][0].next == 0x7006u);
     assert(handlers[FX_Z63_HANDLER_PRORES][0].next == 0x7007u);
     assert(handlers[FX_Z63_HANDLER_LOG][0].next == 0x700au);
+    assert(handlers[FX_Z63_HANDLER_LUT3D][0].next == 0x7019u);
     assert(handlers[FX_Z63_HANDLER_NLOG_NR][3].next == 0x7009u);
     {
         uint32_t fcount = 0u;
@@ -345,6 +351,7 @@ static void test_layout(void) {
     }
     layout.include_log = 0;
     layout.enable_nlog_nr = 0;
+    layout.include_lut = 0;
     layout.prores_row = 0u;
     assert(fx_z63_video_layout(rows, events, handlers, stock_rows, stock_events,
                                FX_Z63_VIDEO_STOCK_ROWS, &layout, &count) == FX_OK);
@@ -354,6 +361,7 @@ static void test_layout(void) {
     layout.prores_row = 0x7f43u;
     layout.include_log = 1;
     layout.enable_nlog_nr = 1;
+    layout.include_lut = 1;
     iso_source[FX_Z63_MENU_HANDLER_EVENTS - 1u].event = 0u;
     assert(fx_z63_video_layout(rows, events, handlers, stock_rows, stock_events,
                                FX_Z63_VIDEO_STOCK_ROWS, &layout, &count) == FX_INTEGRITY);

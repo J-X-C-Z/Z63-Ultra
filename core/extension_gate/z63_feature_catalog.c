@@ -175,6 +175,13 @@ static const z63_extension_desc_t k_catalog[Z63_FEATURE_CATALOG_COUNT] = {
         0u,
         Z63_MENU_AREA_NONE, 0u, 0, 0u, 0u, 0u,
         Z63_CATEGORY_PHOTO
+    },
+    {
+        Z63_FEATURE_3D_LUT, "item51.custom_lut", "camera.video.lut3d",
+        "video.record.view_assist_lut3d", Z63_EXT_KIND_PROVIDER,
+        0u,
+        Z63_MENU_AREA_VIDEO, 0x10au, 130, 0x7f45u, 0u, 0u,
+        Z63_CATEGORY_VIDEO
     }
 };
 
