@@ -111,6 +111,19 @@ def main():
             if "bl #0x403ffcd0" not in r115 or "cmp w0, #2" not in r115 or \
                     "cset w0, eq" not in r115:
                 errors.append("N-Log NR reason-115 gate changed")
+            reason115 = " ; ".join(f"{i.mnemonic} {i.op_str}" for i in disasm(0x403B0328, 0x80))
+            for fragment in ("#0xf06", "#0x600", "orr w0, w19, #0x38",
+                             "add w0, w19, #0x37", "#0xf4c", "orr w0, w8, #1"):
+                if fragment not in reason115:
+                    errors.append(f"N-Log NR reason-115 file-type interlock changed: {fragment}")
+            if original[item51.offset(0x42B7E774):item51.offset(0x42B7E774) + 4] != bytes((10, 0, 4, 8)):
+                errors.append("N-Log NR reason-115 N-RAW/R3D dispatch table changed")
+            stock_level = " ; ".join(f"{i.mnemonic} {i.op_str}" for i in disasm(0x40F0C1D8, 8))
+            if "b #0x40f0bc8c" not in stock_level:
+                errors.append("N-Log NR stock level getter target changed")
+            stock_frame = " ; ".join(f"{i.mnemonic} {i.op_str}" for i in disasm(0x40F1D988, 0x30))
+            if "cbz x0" not in stock_frame or "str x30, [sp, #-0x30]!" not in stock_frame:
+                errors.append("N-Log NR stock frame builder prologue changed")
             level = " ; ".join(f"{i.mnemonic} {i.op_str}" for i in disasm(0x40F10EC8, 0x4C))
             if "add w8, w21, #0x201" not in level or \
                     level.count("bl #0x40f0c1d8") != 2 or "[x20, #0x70]" not in level:

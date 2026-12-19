@@ -30,6 +30,10 @@ uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value)
     if (!value) return 0u;
     if (key == FX_Z63_NLOG_NR_LEVEL_KEY) { *value = settings[0]; return 1u; }
     if (key == FX_Z63_VIEW_ASSIST_KEY) { *value = settings[1]; return 1u; }
+    if (key == FX_Z63_NLOG_NR_FILE_TYPE_KEY) {
+        *value = FX_Z63_NLOG_NR_FILE_H265;
+        return 1u;
+    }
     return 0u;
 }
 
@@ -1062,9 +1066,12 @@ int main(void)
     /* Master OFF: every runtime hook must fall back to the stock path at
      * once, even if selection/allowed bits are still set. */
     assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_SLOG3) == 1);
-    assert(fx_z63_nlog_nr_apply(&host_port, FX_Z63_NLOG_NR_HIGH) == 0);
+    assert(fx_z63_nlog_nr_apply(&host_port, FX_Z63_NLOG_NR_HIGH) == -1);
+    assert(fx_z63_nlog_nr_r115(FX_Z63_NLOG_NR_TONE_H265) == 2u);
     assert(fx_z63_item51_apply_view_assist(&host_port, FX_Z63_VIEW_ASSIST_ON) == 0);
     assert(fx_z63_view_assist_matrix_table() != 0u);
+    assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_NLOG) == 1);
+    assert(fx_z63_nlog_nr_apply(&host_port, FX_Z63_NLOG_NR_HIGH) == 0);
     atomic_store_explicit(&host_port.item51.master, FX_Z63_MASTER_OFF,
                           memory_order_release);
     assert(fx_z63_nlog_nr_r115(FX_Z63_NLOG_NR_TONE_H265) == 2u);

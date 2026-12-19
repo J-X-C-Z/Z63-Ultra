@@ -71,10 +71,16 @@ suppressed only while the projected row is allowed.
   paused preview deliberately stay on the stock path.  The view mask is
   nudged only when the effective ratio changes.
 - N-Log High ISO NR redirects the reason-115 tone read (`0x403B0394`) and the
-  movie frame builder (`0x40F10F10`): with Fenestra active, N-Log exposes the
-  stock NR row and writes the selected `0x40000301` level into frame
-  `+0x5C0/+0x5BC` from the stock level getter (`0x40F0C1D8`) with the stock
-  C2.01 TDNR table (`0x4427ABE8`).
+  movie frame builder (`0x40F10F10`): while `item51.nlog_nr` is armed and the
+  selected Log type is N-Log (S-Log3/Log3G10 keep the stock block), the H.265
+  and ProRes N-Log tone reads return 0 so the stock NR row is available before
+  any menu pick.  The frame hook only rewrites `+0x5C0/+0x5BC` for
+  MovieFileType 3 (H.265) or 4 (ProRes), reads the stock `0x40000301` level
+  from the stock getter (`0x40F0C1D8`), clamps out-of-range levels to Off, and
+  uses the stock C2.01 TDNR table (`0x4427ABE8`).  N-RAW/R3D NE (file type 6
+  and the `0x40000f4c/0x40000f4d` reason-115 keys) are left untouched.
+  Enabling the feature seeds the menu selection from the stock setting; apply
+  saves the first pre-feature value and restores it on rollback.
 - Log type writes the generalized H.265 Log cave and View Assist writes `0x06001862`.
 - Black-level video fix requires both the Fenestra master switch and the
   independent `black_level` feature; Stills black level (`81 28 30 08` /
