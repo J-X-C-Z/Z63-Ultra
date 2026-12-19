@@ -647,16 +647,12 @@ def gyro_routes(original):
             "add x16,x16,:lo12:fx_card_port_phase",
             "ldar w17,[x16]",
             "cbz w17,1f",
-            "ldp x16,x17,[sp],#16",
             "mov x0,x19",
             "bl fx_z63_gyro_evr_hook",
             "br x0",
-            "1:",
-            "ldp x16,x17,[sp],#16",
-            ".inst 0x14000009",
             f".size {gate_name},.-{gate_name}",
         ))
-        routes.append((site, before, 0, gate_name, False))
+        # Installed after APP_READY by gyro_sidecar, never during boot.
     return code, routes
 
 
