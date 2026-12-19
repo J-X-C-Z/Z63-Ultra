@@ -21,6 +21,7 @@ extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);
 extern uint32_t fx_z63_journal_native_write(int32_t, const void *, uint32_t, uint32_t *, void *);
 extern void fx_z63_debug_revoke(FxZ63PortState *) __attribute__((weak));
 extern int fx_z63_debug_arm(FxZ63PortState *) __attribute__((weak));
+extern int fx_z63_debug_write_arm(FxZ63PortState *, int) __attribute__((weak));
 extern void fx_z63_prores_master_off(FxZ63PortState *) __attribute__((weak));
 extern uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value);
 
@@ -145,6 +146,14 @@ static int host_feature_arm(void *ctx, const z63_extension_desc_t *desc)
         /* No module UI on this Port: arming the feature is the explicit ENABLE. */
         if (fx_z63_debug_arm && !fx_z63_debug_arm(port))
             return Z63_GATE_ERR_ARM;
+        if (fx_z63_debug_write_arm &&
+            fx_z63_fenestra_gate_feature_enabled(port, Z63_FEATURE_CARD_WRITE) &&
+            !fx_z63_debug_write_arm(port, 1))
+            return Z63_GATE_ERR_ARM;
+        break;
+    case Z63_FEATURE_CARD_WRITE:
+        if (fx_z63_debug_write_arm && !fx_z63_debug_write_arm(port, 1))
+            return Z63_GATE_ERR_ARM;
         break;
     case Z63_FEATURE_3D_LUT:
         atomic_fetch_or_explicit(&port->item51.allowed, FX_Z63_ITEM51_ALLOW_LUT3D,
@@ -247,6 +256,10 @@ static int host_feature_rollback(void *ctx, const z63_extension_desc_t *desc)
     case Z63_FEATURE_DEBUG_BRIDGE:
         if (fx_z63_debug_revoke)
             fx_z63_debug_revoke(port);
+        break;
+    case Z63_FEATURE_CARD_WRITE:
+        if (fx_z63_debug_write_arm)
+            (void)fx_z63_debug_write_arm(port, 0);
         break;
     case Z63_FEATURE_WAV_SHUTTER:
         fx_z63_wav_shutter_rollback(port);
