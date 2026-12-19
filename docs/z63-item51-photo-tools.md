@@ -1,8 +1,8 @@
 # Item 51 photo tools: SDR HEIF, still crops, RAW uncropped
 
-Status: host-tested menu/state slice.  No QEMU, physical-camera, encoder,
-live-view, AF/touch, playback, NEF/XMP or external-viewer validation has been
-run.
+Status: host-tested menu/state slice plus gated RAW-uncropped NEF metadata
+hooks and pure wide-crop geometry.  No physical-camera, encoder, live-view,
+AF/touch, playback or external-viewer validation has been run.
 
 ## Native placement and gating
 
@@ -34,6 +34,32 @@ master switch off runs the feature rollback: it restores the last stock image
 area (FX if unknown), clears `sdr_heif` and `raw_uncropped`, and returns every
 photo page to the stock implementation.
 
+## RAW uncropped and wide-crop boundary
+
+- `photo_raw.c` reports a full-FX `6048x4032` NEF frame while the compressed
+  image keeps the selected stock crop when the gate, ordinary photo mode and
+  `raw_uncropped` toggle allow it.  The same state refuses recording and
+  high-speed release modes and otherwise returns identical NEF/compressed
+  rectangles.
+- `photo_nef_writer.c` wraps the three stock NEF metadata writers
+  (`0x4071d868` MakerNote 0x0045, `0x4071b0c0` NEFInfo 0x000B with
+  CRC-16/CCITT-FALSE, `0x40718c3c` embedded XMP).  Each wrapper calls the
+  stock writer through its displaced-instruction stub first and only patches
+  the emitted record when RAW uncropped is admitted.  Stock-only crops never
+  produce a `crs:Crop*` XMP packet, so the XMP writer sidecar path stays
+  fail-closed until a custom crop can be selected.
+- `photo_crop.c` and `xmp_meta_core.c` are pure host-tested geometry and XMP
+  helpers ported from the earlier wide-crop package.  They compute the
+  planned 4:3 (`5376x4032`), 2.39:1 (`6048x2528`), 65:24 (`6048x2232`) and
+  stock rectangles, but retired ImageFrame values `2/3/6` remain rejected.
+  The legacy still-size-query and photo AF/touch mapping routes are not
+  installed because they would only serve those retired values; route B true
+  crop remains fail-closed.
+- Provenance: adapted from `J-X-C-Z` internal wide-crop package
+  (`bluegill` commit `27c5691`, integrated as `570e04b`, author `J-X-C-Z`)
+  onto baseline `cc35389`; project license CC-BY-NC-SA-4.0 as recorded in
+  `PUBLICATION.json`, with no third-party code added.
+
 ## Preimages
 
 Every page, descriptor, callback table, row/event table, handler table and
@@ -49,11 +75,13 @@ expected keys/values.
 ## Still open
 
 - The C2.01 sensor-window, JPEG/HEIF size, crop-edge, preview, AF and touch
-  geometry for 4:3, 2.39:1 and 65:24 has not been implemented.  The three
-  values remain fail-closed and are never written to the stock setting.
+  geometry for 4:3, 2.39:1 and 65:24 has not been wired.  The three values
+  remain fail-closed and are never written to the stock setting; route B
+  true crop lands separately.
 - SDR HEIF is a format preference in Port state; the HEIF encoder/file-route
   and its metadata ordering/colour tags are not changed here.
-- RAW uncropped is a Port-state toggle only; full-FX NEF storage and XMP crop
-  metadata are not changed here.
+- RAW uncropped changes only the host-tested NEF frame/metadata hooks for
+  stock crops; physical NEF payload size, XMP sidecars for custom crops and
+  NX Studio/external-viewer output remain unverified.
 - The i-menu picker and Fn image-area strip are separate stock pages and are
   not projected in this slice.

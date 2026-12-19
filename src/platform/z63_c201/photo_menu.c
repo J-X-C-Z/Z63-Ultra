@@ -5,6 +5,22 @@
 
 extern uint32_t fx_z63_photo_ui_stock_enter(FxNativePage *);
 
+static int commit_event(uint32_t event) {
+    return event == 0x2b3u || event == 0x2b8u || event == 0x2dbu;
+}
+
+static void clone_handlers(FxNativeEvent out[FX_Z63_PHOTO_HANDLER_EVENTS],
+                           const FxNativeEvent original[FX_Z63_PHOTO_HANDLER_EVENTS],
+                           uintptr_t action) {
+    for (uint32_t i = 0u; i < FX_Z63_PHOTO_HANDLER_EVENTS; ++i) {
+        out[i] = original[i];
+        if (commit_event((uint32_t)original[i].event)) {
+            out[i].callback = action;
+            out[i].condition = 0u;
+        }
+    }
+}
+
 uint64_t fx_z63_photo_area_item(uint32_t setting) {
     switch (setting) {
     case FX_Z63_PHOTO_AREA_DX: return 0x2a28u;
@@ -24,6 +40,12 @@ uint32_t fx_z63_photo_sdr_open(void *context) {
 static uint32_t photo_sdr_choice(int heif) {
     FxZ63PortState *port = fx_z63_port_state();
     return fx_z63_photo_tools_select_sdr(port, heif) == FX_OK ? 1u : 0u;
+}
+
+static uint32_t photo_toggle_raw(void *context) {
+    (void)context;
+    FxZ63PortState *port = fx_z63_port_state();
+    return fx_z63_photo_tools_toggle_raw(port) == FX_OK ? 1u : 0u;
 }
 
 uint32_t fx_z63_photo_select_jpeg(void *context) {
@@ -52,10 +74,8 @@ FxResult fx_z63_photo_image_area_layout(
     const uintptr_t *stock_events, const FxNativeEvent *stock_alert_handlers,
     const uintptr_t *stock_callbacks, uint32_t raw_text, uint32_t raw_row) {
     (void)stock_callbacks;
-    (void)raw_text;
-    (void)raw_row;
     if (!out || !stock_page || !stock_desc || !stock_rows || !stock_events ||
-        !stock_alert_handlers)
+        !stock_alert_handlers || !raw_text || !raw_row)
         return FX_ARGUMENT;
     if (stock_page->identity != UINT32_C(0x002b0002) ||
         stock_page->descriptor != (uintptr_t)stock_desc ||
@@ -68,12 +88,18 @@ FxResult fx_z63_photo_image_area_layout(
     out->descriptor = *stock_desc;
     out->rows[0] = stock_rows[0];
     out->rows[1] = stock_rows[1];
+    out->rows[2] = stock_rows[1];
+    out->rows[2].word[0] = raw_text;
+    out->rows[2].word[2] = 0xffffu;
+    out->rows[2].word[6] = raw_row;
     out->events[0] = stock_events[0];
     out->events[1] = stock_events[1];
-    /* RAW uncropped has no native writer yet; keep the stock two-row page. */
+    clone_handlers(out->handlers[0], stock_alert_handlers,
+                   (uintptr_t)photo_toggle_raw);
+    out->events[2] = (uintptr_t)out->handlers[0];
     out->descriptor.rows = (uintptr_t)out->rows;
     out->descriptor.events = (uintptr_t)out->events;
-    out->descriptor.count = 2u;
+    out->descriptor.count = 3u;
     out->page.descriptor = (uintptr_t)&out->descriptor;
     return FX_OK;
 }

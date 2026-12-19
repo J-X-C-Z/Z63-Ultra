@@ -140,6 +140,12 @@ NRAW_FLAGS = (
     '--defsym=fx_z63_r3d_row_epilog=0x40d22260',
 )
 
+PHOTO_ENTRY_ROUTES = (
+    ('nef45', 0x4071D868, 0xD10103FF, 'fx_z63_photo_nef45_hook'),
+    ('nef0b', 0x4071B0C0, 0xD10103FF, 'fx_z63_photo_nef0b_hook'),
+    ('nefxmp', 0x40718C3C, 0xF81D0FFE, 'fx_z63_photo_nefxmp_hook'),
+)
+
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
 # through. The gate only counts when the Fenestra master switch is On.
 MOVIE_TRACE_ROUTES = (
@@ -464,6 +470,22 @@ def nraw_routes(original):
     return routes
 
 
+def photo_routes(original):
+    routes = []
+    code = []
+    for name, site, before, target in PHOTO_ENTRY_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 photo writer preimage differs at {site:#x}')
+        fallback = f'fx_z63_photo_{name}_original'
+        resume = f'fx_z63_photo_{name}_resume'
+        code.extend((*gate('photo_' + name, target, fallback),
+                     f'.global {fallback}', f'{fallback}:',
+                     f'.inst {before:#x}', f'b {resume}',
+                     *abs_stub(resume, site + 4)))
+        routes.append((site, before, 0, f'z63_photo_{name}_gate', True))
+    return code, routes
+
+
 def movie_trace_routes(original):
     routes = []
     for site, before, link, gate in MOVIE_TRACE_ROUTES:
@@ -629,6 +651,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(MOVIE_TRACE_FLAGS)
     routes.extend(nraw_routes(original))
     flags.extend(NRAW_FLAGS)
+    photo_code, photo_route_words = photo_routes(original)
+    routes.extend(photo_route_words)
     if h265_quality:
         routes.extend(h265_routes(original))
         flags.extend(H265_FLAGS)
@@ -713,7 +737,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         *c24_preimages_mod.assembly_rows(c24_preimages),
         '.section .text.z63_port_gate,"ax",%progbits',
         *gate('port', dispatch, 'fx_z63_bootstrap_dispatch'),
-        *stub_code, *menu_code, *ptp_code, *nvm_code, *pc_code, *wrappers,
+        *stub_code, *menu_code, *ptp_code, *nvm_code, *photo_code, *pc_code, *wrappers,
         '.section .data.rel.ro.card_port_routes,"aw",%progbits', '.p2align 3',
         '.global fx_card_port_routes', 'fx_card_port_routes:',
         *route_rows, '',
@@ -748,6 +772,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/pixel_shift_file.c',
         'src/platform/z63_c201/pixel_shift_menu.c',
         'src/platform/z63_c201/photo_tools.c', 'src/platform/z63_c201/photo_menu.c',
+        'src/platform/z63_c201/photo_crop.c', 'src/platform/z63_c201/photo_raw.c',
+        'src/platform/z63_c201/photo_nef_writer.c',
+        'src/platform/z63_c201/xmp_meta_core.c',
         'src/platform/z63_c201/opengate.c', 'src/platform/z63_c201/opengate_routes.S',
         'src/platform/z63_c201/imenu.c',
         'src/platform/z63_c201/desqueeze.c', 'src/platform/z63_c201/desqueeze_routes.S',

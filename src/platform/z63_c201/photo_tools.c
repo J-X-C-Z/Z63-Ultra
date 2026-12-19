@@ -108,6 +108,10 @@ static int ordinary_photo_mode(void) {
     return fx_z63_photo_setting_get(FX_Z63_PHOTO_KEY_RELEASE) <= 2u;
 }
 
+int fx_z63_photo_tools_ordinary_mode(const FxZ63PortState *port) {
+    return photo_admitted(port) && ordinary_photo_mode();
+}
+
 static int photo_common_selectable(FxZ63PortState *port) {
     return photo_admitted(port) && !fx_z63_item51_record_busy() && photo_preimage_ok();
 }
