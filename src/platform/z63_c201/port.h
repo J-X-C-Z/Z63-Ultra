@@ -144,6 +144,10 @@ typedef struct FxZ63PortState {
     _Atomic uint32_t debug_lock;
     uintptr_t debug_owner;
     uint64_t debug_token;
+    /* Fn3: cave-adjacent state read by the switch-report filter at EL1. */
+    uint32_t fn3_report[2];
+    _Atomic uint32_t fn3_state;
+    uint32_t fn3_applied;
 } FxZ63PortState;
 
 FxZ63PortState *fx_z63_port_state(void);

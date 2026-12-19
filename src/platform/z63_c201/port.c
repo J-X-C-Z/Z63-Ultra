@@ -5,6 +5,7 @@
 #include "fenestra_gate.h"
 #include "ptp.h"
 #include "debug_bridge.h"
+#include "fn3.h"
 #include "prores.h"
 #include "prores_writer_routes.h"
 #include "r3d_ne.h"
@@ -110,6 +111,10 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
             if (fx_z63_photo_enhance_menu_allowed(state))
                 fx_z63_photo_enhance_arm(state);
             fx_z63_menu_install(state);
+#if defined(__aarch64__)
+            /* After the Port menu: Fn3 touches only stock sites it does not use. */
+            fx_z63_fn3_boot(state);
+#endif
         }
     }
     return result;

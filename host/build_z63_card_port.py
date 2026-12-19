@@ -53,6 +53,7 @@ from z63_wav_shutter_preimages import assembly_rows as wav_assembly_rows
 from z63_wav_shutter_preimages import validate as validate_wav_shutter
 import z63_c6_preimages as c6_preimages_mod
 import z63_c24_preimages as c24_preimages_mod
+import z63_fn3_layout
 
 
 MENU_ROUTES = (
@@ -788,6 +789,10 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
             raise ValueError(f'Z6III C2.01 photo color preimage differs at {address:#x}')
     core, payload = read_core(core_dir)
     out = new_output(destination, overwrite=overwrite)
+    # Fn3: every redirected stock word is carried with its preimage; the
+    # generator refuses any EG whose bytes differ from the pinned C2.01 image.
+    z63_fn3_layout.write_header(out / 'fn3_layout.h', original,
+                                z63_fn3_layout.build_candidate(original))
     site, _ = native_inputs(TARGET, profile, original, out)
     boot_before = int.from_bytes(branch(site, LOADER), 'little')
     dispatch = 'fx_z63_card_port_dispatch'
@@ -939,6 +944,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/wav_shutter_core.c',
         'src/platform/z63_c201/wav_shutter.c',
         'src/platform/z63_c201/sound_layout.c',
+        'src/platform/z63_c201/fn3.c', 'src/platform/z63_c201/fn3_report.S',
         'src/platform/z63_c201/item51_runtime.c',
         'src/platform/z63_c201/lut3d.c',
         'src/platform/z63_c201/nlog_nr_runtime.c', 'src/platform/z63_c201/nlog_nr_routes.S',
@@ -1002,7 +1008,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
                  *(('FX_Z63_OPEN_GATE_50P=1',)
                    if os.environ.get('FENESTRA_Z63_OPEN_GATE_50P') == '1' else ()),
                  *(('FX_Z63_H265_QUALITY=1',) if h265_quality else ())),
-        include_dirs=(ROOT / 'core' / 'extension_gate', ROOT / 'adapters' / 'fenestra'),
+        include_dirs=(ROOT / 'core' / 'extension_gate', ROOT / 'adapters' / 'fenestra', out),
         timeout=timeout)
     iat_source, imported_core_syms = build_port_iat_source(out, core['exports'], port_objects)
     iat_objects = compile_pie_sources(out, 'iat', (iat_source,), timeout=timeout)
