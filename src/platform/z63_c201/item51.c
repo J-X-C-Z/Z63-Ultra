@@ -166,8 +166,7 @@ int fx_z63_item51_select_lut3d_kind(FxZ63PortState *port, uint32_t kind) {
 }
 
 int fx_z63_item51_select_blacklevel(FxZ63PortState *port, uint32_t on) {
-    if (!port || !fx_z63_item51_master(&port->item51) ||
-        fx_z63_item51_record_busy() || on > 1u)
+    if (!selectable(port, "black_level") || on > 1u)
         return 0;
     atomic_store_explicit(&port->item51.blacklevel_stills, on, memory_order_release);
     return 1;
@@ -450,7 +449,9 @@ uint32_t fx_z63_item51_desq_ratio(const FxZ63PortState *port) {
 }
 
 uint32_t fx_z63_item51_blacklevel_stills(const FxZ63PortState *port) {
-    if (!port || !fx_z63_item51_master(&port->item51)) return 0u;
+    if (!port || !fx_z63_item51_master(&port->item51) ||
+        !feature_allowed(port, "black_level"))
+        return 0u;
     uint32_t value = atomic_load_explicit(&port->item51.blacklevel_stills, memory_order_acquire);
     return value <= 1u ? value : 0u;
 }
