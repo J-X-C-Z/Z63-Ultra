@@ -1,5 +1,5 @@
 #include "photo_roi.h"
-#include <string.h>
+
 
 #define FX_U32_LIMIT UINT64_C(0x100000000)
 
@@ -245,7 +245,7 @@ int fx_z63_photo_roi_copy_plane(const FxZ63PhotoRoiRect *roi,
     for (y = 0u; y < rows; ++y) {
         uint64_t src_off = span.first + y * plane->pitch;
         uint64_t dst_off = y * dst_pitch;
-        memcpy(dst + dst_off, src + src_off, (size_t)row_bytes);
+        for (uint64_t i = 0u; i < row_bytes; ++i) dst[dst_off + i] = src[src_off + i];
     }
     return 1;
 }
@@ -407,4 +407,5 @@ int fx_z63_photo_roi_af_box(const FxZ63PhotoRoiRect *roi,
     out_box->h = (uint32_t)side;
     return 1;
 }
+
 
