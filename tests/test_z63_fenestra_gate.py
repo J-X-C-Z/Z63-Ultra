@@ -86,6 +86,7 @@ class Z63FenestraGateTests(unittest.TestCase):
             "src/platform/z63_c201/pixel_shift_file.c",
             "src/platform/z63_c201/pixel_shift_menu.c",
             "src/platform/z63_c201/photo_tools.c",
+            "src/platform/z63_c201/photo_roi.c",
             "src/platform/z63_c201/photo_menu.c",
             "src/platform/z63_c201/menu.c",
             "src/platform/z63_c201/af_codec_gate_core.c",

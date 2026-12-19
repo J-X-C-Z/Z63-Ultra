@@ -1,4 +1,5 @@
 #include "photo_tools.h"
+#include "photo_roi.h"
 #include "fenestra_gate.h"
 #include "item51.h"
 #include "port.h"
@@ -38,6 +39,22 @@ static int photo_preimage_ok(void) {
 extern int fx_test_z63_photo_preimage_ok;
 #define photo_preimage_ok() (fx_test_z63_photo_preimage_ok != 0)
 #endif
+
+uint32_t fx_z63_photo_tools_crop_422(uint32_t area, const uint8_t *src,
+                                     uint64_t pitch, uint64_t capacity,
+                                     uint8_t *dst, uint64_t dst_capacity) {
+    const uint32_t w = FX_Z63_PHOTO_ROI_FX_L_W, h = FX_Z63_PHOTO_ROI_FX_L_H;
+    FxZ63PhotoRoiPlane plane = {w, h, 1u, 1u, 2u, pitch, 0u, capacity};
+    FxZ63PhotoRoiRect roi;
+    FxZ63PhotoRoiArea ratio;
+    if (area == FX_Z63_PHOTO_AREA_239) ratio = FX_Z63_PHOTO_ROI_AREA_239;
+    else if (area == FX_Z63_PHOTO_AREA_6524) ratio = FX_Z63_PHOTO_ROI_AREA_6524;
+    else return 0u;
+    if (!fx_z63_photo_roi_area(ratio, w, h, &roi) ||
+        !fx_z63_photo_roi_copy_plane(&roi, &plane, src, dst, w * 2u, dst_capacity))
+        return 0u;
+    return roi.h;
+}
 
 static int stock_area(uint32_t area) {
     return area == FX_Z63_PHOTO_AREA_FX || area == FX_Z63_PHOTO_AREA_DX ||

@@ -242,6 +242,11 @@ int fx_z63_photo_roi_copy_plane(const FxZ63PhotoRoiRect *roi,
         rows > (UINT64_MAX / dst_pitch) ||
         (rows - 1u) * dst_pitch > dst_capacity ||
         row_bytes > dst_capacity - (rows - 1u) * dst_pitch) return 0;
+    /* Preserve even uncropped rows for stock fallback. */
+    uint64_t written = (rows - 1u) * dst_pitch + row_bytes;
+    uintptr_t s = (uintptr_t)src, d = (uintptr_t)dst;
+    if (plane->capacity > UINTPTR_MAX - s || written > UINTPTR_MAX - d ||
+        (d < s + plane->capacity && s < d + written)) return 0;
     for (y = 0u; y < rows; ++y) {
         uint64_t src_off = span.first + y * plane->pitch;
         uint64_t dst_off = y * dst_pitch;
@@ -407,5 +412,3 @@ int fx_z63_photo_roi_af_box(const FxZ63PhotoRoiRect *roi,
     out_box->h = (uint32_t)side;
     return 1;
 }
-
-

@@ -692,8 +692,32 @@ static void test_photo_roi_planes(void) {
 
 static void test_photo_roi_copy(void);
 
+static void test_route_b_frame(void) {
+    enum { row = 6048 * 2, pitch = row + 16 };
+    static uint8_t src[4032 * pitch], dst[2528 * row + 1];
+    const uint32_t areas[] = {FX_Z63_PHOTO_AREA_239, FX_Z63_PHOTO_AREA_6524};
+    const uint32_t top[] = {752, 900}, height[] = {2528, 2232};
+    for (unsigned y = 0; y < 4032; ++y) {
+        memset(src + y * pitch, y & 255, row);
+        src[y * pitch] = (uint8_t)(y >> 8);
+    }
+    for (unsigned i = 0; i < 2; ++i) {
+        uint32_t n = height[i] * row;
+        memset(dst, 0xee, sizeof(dst));
+        assert(!fx_z63_photo_tools_crop_422(areas[i], src, pitch, sizeof(src), dst, n - 1));
+        assert(!fx_z63_photo_tools_crop_422(areas[i], src, pitch, sizeof(src), src + 1, n));
+        assert(!fx_z63_photo_tools_crop_422(FX_Z63_PHOTO_AREA_169, src, pitch, sizeof(src), dst, n));
+        assert(dst[0] == 0xee && src[1] == 0);
+        assert(fx_z63_photo_tools_crop_422(areas[i], src, pitch, sizeof(src), dst, n) == height[i]);
+        for (unsigned y = 0; y < height[i]; ++y)
+            assert(!memcmp(dst + y * row, src + (top[i] + y) * pitch, row));
+        assert(dst[n] == 0xee);
+    }
+}
+
 int main(void) {
     test_photo_roi_copy();
+    test_route_b_frame();
     test_photo_tools_state();
     test_image_area_layout();
     test_area_layout();
@@ -717,7 +741,3 @@ static void test_photo_roi_copy(void) {
     assert(dst[8] == 0xee);
     assert(!fx_z63_photo_roi_copy_plane(&roi, &plane, src, dst, 3u, sizeof(dst)));
 }
-
-
-
-

@@ -25,6 +25,12 @@ enum {
     FX_Z63_PHOTO_AREA_11 = 8u,
 };
 
+/* FX L packed 8-bit 4:2:2 only. Returns tight output height or zero for stock.
+ * The selector is private and must never be written to ImageFrame. */
+uint32_t fx_z63_photo_tools_crop_422(uint32_t area, const uint8_t *src,
+                                     uint64_t pitch, uint64_t capacity,
+                                     uint8_t *dst, uint64_t dst_capacity);
+
 struct FxZ63PortState;
 
 typedef struct {
