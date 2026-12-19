@@ -227,6 +227,17 @@ WINDOWS = (
     ("stock.widget_clear", 0x40405598, 0x40, "2b82161f5f2865d3b0d3b8ff2ba3c2a5f1748dcba477974fe8b31f02e66784bd"),
     ("stock.widget_set", 0x40409F44, 0x40, "bc5e535fb004f41787ca8bd33fb9288aac589a5f5f892e687937aec5245dd675"),
     ("stock.text_store", 0x404066C8, 0x40, "f8c2e42bacfe24ba90963b0440b389564504cc433cecfed5c930151b1bd21fc3"),
+    ("photo27.page", 0x452F0570, 0x60, "fe9fa47fa180b9af6107430ee337676484a2691f466c4083fa34d8ca6d0803c5"),
+    ("photo27.desc", 0xA028D8060, 0x40, "ca402dd0f4a44acdde26303e0e8b6000f79c19129f988ce7c46e9bb549d15d49"),
+    ("photo27.header", 0x43EA8BB8, 0x110, "09db180c3d950f92c3a1668833782aa2a7bb16da8b3bca941cb3ca907ba0dc90"),
+    ("photo27.rows", 0x43EA8CC8, 0x840, "58503ae356b092dc8f06af07e668a3b30a0e906ac8c870f222470fb8f6357b02"),
+    ("photo27.events", 0x43EA9508, 0x180, "5ee671f5ab5455b1a3c7110c740ccc535c4760ebbc897e6385dab2757c35b630"),
+    ("photo27.row0.handlers", 0x43EE25A0, 0x200, "e6c0130f1f849d59a0a654111edfeff8f5438949a85ae51b3778b37f292e0727"),
+    ("photo.lenr_cache", 0x40893AA8, 0x48, "5325febd67af3998de08c77af25d2c7e4cd310d080d0e13fe4cde18893db1d28"),
+    ("interval.page", 0x452F3D50, 0x60, "a793fa08010063682c9d6cdd58a94122fc32dfd1e98ccc7447cc16501064d801"),
+    ("interval.desc", 0xA028DAEF0, 0x40, "bdf6c960328b06230490ad7bf5274d8f484e20ec1825168f80aa056ca741123a"),
+    ("interval.smoothing", 0x406107C8, 0x50, "fd4d451cacb46705894a276c70b38199d3b1298e9407c8c3c45bb6db6e6fe3e6"),
+    ("interval.lenr_trigger", 0x406293E0, 0xE0, "c9b3d7dda80c4ea7808b67c792c8572de25038744bb1109a7caf2eea92780f28"),
 )
 
 # (name, site address, original instruction word, branch target, link)
@@ -272,6 +283,7 @@ SITES = (
     ("af.gate.video", 0x404B0A9C, 0x94016450, 0x40509BDC, True),
     ("photo.setting_get", 0x403FFCD0, 0x14337CFB, 0x410DF0BC, False),
     ("photo.setting_set", 0x403FFCD4, 0x14337DBF, 0x410DF3D0, False),
+    ("photo.lenr_trigger", 0x406294A8, 0x34000080, None, False),
     ("frame.cursor", 0x4058F824, 0x97F8C5DA, 0x403C0F8C, True),
     ("frame.mark", 0x4058F834, 0x97F8C5F2, 0x403C0FFC, True),
     ("frame.row.50k6", 0x4058F914, 0x97F8CD99, 0x403C2F78, True),
@@ -527,6 +539,24 @@ def validate(original):
             raise ValueError(f"frame-size mode row {index} differs")
     if struct.unpack_from("<Q", original, offset(0xA02993530))[0] != 0x40707038:
         raise ValueError("ProRes NCTG stock pointer differs")
+    photo27 = struct.unpack_from("<I", original, offset(0x452F0570))[0]
+    photo_desc = struct.unpack_from("<8Q", original, offset(0xA028D8060))
+    if photo27 != 0x001B0002:
+        raise ValueError("photo page 27 identity differs")
+    if photo_desc[0] != 0x80001003 or photo_desc[1] != 0x43EA8BB8 or \
+            photo_desc[2] != 0x43EA8CC8 or photo_desc[3] != 0x43EA9508 or \
+            (photo_desc[4] & 0xFFFF) != 48:
+        raise ValueError("photo page 27 descriptor differs")
+    if struct.unpack_from("<I", original, offset(0x43EA8CC8 + 24))[0] != 0x2D8B:
+        raise ValueError("photo page 27 donor row differs")
+    if struct.unpack_from("<Q", original, offset(0x43EA9508))[0] != 0x43EE25A0:
+        raise ValueError("photo page 27 handler table differs")
+    interval_page = struct.unpack_from("<I", original, offset(0x452F3D50))[0]
+    interval_desc = struct.unpack_from("<4Q", original, offset(0xA028DAEF0))
+    if interval_page != 0x00B00002:
+        raise ValueError("interval timer page identity differs")
+    if interval_desc != (0x8000101A, 0x43ED0808, 0x43ED0CD0, 0x43ED0F10):
+        raise ValueError("interval timer descriptor differs")
     return rows
 
 

@@ -7,6 +7,8 @@
 #include "menu_layout.h"
 #include "photo_menu.h"
 #include "photo_tools.h"
+#include "photo_enhance.h"
+#include "photo_enhance_menu.h"
 #include "nraw.h"
 #include "h265_quality.h"
 #include "wav_shutter.h"
@@ -43,6 +45,7 @@ enum {
     VA_OPTION_PAGE = 0x700Bu,
     BL_OPTION_PAGE = 0x700Cu,
     PRORES_OPTION_PAGE = 0x7007u,
+    PHOTO_SHOOT_PAGE = 0x1bu,
     STOCK_ROWS = 50u,
     MONITOR_STOCK_ROWS = FX_Z63_MONITOR_STOCK_ROWS,
     MONITOR_BL_ROW = 29u,
@@ -104,6 +107,9 @@ enum {
     CAT_ROW_TEXT_END = CAT_ROW_TEXT_BASE + Z63_GATE_MAX_FEATURES,
     VIDEO_HELP = CAT_ROW_TEXT_END,
     VIDEO_HELP_END = VIDEO_HELP + 5u,
+    FLICKER_ROW_TEXT = 3508u,
+    DARK_CURRENT_ROW_TEXT,
+    ENHANCE_TEXT_END = DARK_CURRENT_ROW_TEXT + 1u,
     TEXT_BANK_END = 3660u,
 };
 _Static_assert(OG_OPT_TEXT == DESQ_OPT_TEXT + 8u, "Open Gate text IDs follow Desqueeze");
@@ -115,6 +121,8 @@ _Static_assert(EXT_TEXT_END == FX_Z63_AF_OVERLAY_TEXT_BASE,
                "AF overlay text IDs follow the extension rows");
 _Static_assert(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT == CAT_PHOTO_TEXT,
                "category text IDs follow AF overlay text IDs");
+_Static_assert(FLICKER_ROW_TEXT == 3508u && ENHANCE_TEXT_END <= TEXT_BANK_END,
+               "photo enhancement text IDs avoid WAV/LUT ranges and fit the bank");
 
 #include "video_native_menu.h"
 
@@ -173,6 +181,12 @@ typedef struct {
     uint32_t video_installed, monitor_installed, bl_installed;
     uint32_t video_feature_mask, monitor_feature_mask;
     uint32_t layout_mask, video_row_count;
+    FxZ63PhotoEnhanceMenu photo_enhance_page;
+    const FxNativeRow *photo_enhance_stock_rows;
+    const uintptr_t *photo_enhance_stock_events;
+    const FxNativeEvent *photo_enhance_stock_handlers;
+    const FxNativeDescriptor *photo_enhance_stock_desc;
+    uint32_t photo_enhance_installed;
     _Atomic uint32_t ready;
     FxNativePage sound_page;
     FxNativeDescriptor sound_descriptor;
@@ -278,6 +292,13 @@ static FxZ63Menu *menu_state(void) {
     if (!menu) return 0;
     FxZ63Menu *state = (FxZ63Menu *)menu;
     return atomic_load_explicit(&state->ready, memory_order_acquire) ? state : 0;
+}
+
+static int menu_page_is(void *context, uintptr_t descriptor) {
+    if (!context || !descriptor ||
+        ((((uintptr_t)context) | descriptor) & (sizeof(uintptr_t) - 1u)) != 0u)
+        return 0;
+    return *(const volatile uintptr_t *)((const uint8_t *)context + 0x50u) == descriptor;
 }
 
 #if defined(__aarch64__)
@@ -619,6 +640,29 @@ FEATURE_TOGGLE(toggle_debug_bridge, Z63_FEATURE_DEBUG_BRIDGE)
 FEATURE_TOGGLE(toggle_af_overlay, Z63_FEATURE_AF_SUBJECT_OVERLAY)
 FEATURE_TOGGLE(toggle_pixel_shift, Z63_FEATURE_PIXEL_SHIFT)
 FEATURE_TOGGLE(toggle_photo_tools, Z63_FEATURE_PHOTO_TOOLS)
+FEATURE_TOGGLE(toggle_photo_enhance, Z63_FEATURE_PHOTO_ENHANCE)
+
+static uint32_t cycle_flicker(void *context) {
+    FxZ63Menu *state = menu_state();
+    if (!state || !state->owner ||
+        !menu_page_is(context, (uintptr_t)&state->photo_enhance_page.descriptor))
+        return 0u;
+    uint32_t next = (fx_z63_photo_enhance_flicker(state->owner) + 1u) %
+                    FX_Z63_FLICKER_SMOOTH_COUNT;
+    return fx_z63_photo_enhance_select_flicker(state->owner, next) == FX_OK ? 1u : 0u;
+}
+
+static uint32_t cycle_dark_current(void *context) {
+    FxZ63Menu *state = menu_state();
+    if (!state || !state->owner ||
+        !menu_page_is(context, (uintptr_t)&state->photo_enhance_page.descriptor))
+        return 0u;
+    uint32_t next = fx_z63_photo_enhance_dark_current(state->owner) ==
+                    FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED
+        ? FX_Z63_DARK_CURRENT_THRESHOLD_STOCK
+        : FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED;
+    return fx_z63_photo_enhance_select_dark_current(state->owner, next) == FX_OK ? 1u : 0u;
+}
 
 static uintptr_t feature_toggle_action(uint32_t id_code) {
     switch (id_code) {
@@ -647,6 +691,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_AF_SUBJECT_OVERLAY: return (uintptr_t)toggle_af_overlay;
     case Z63_FEATURE_PIXEL_SHIFT: return (uintptr_t)toggle_pixel_shift;
     case Z63_FEATURE_PHOTO_TOOLS: return (uintptr_t)toggle_photo_tools;
+    case Z63_FEATURE_PHOTO_ENHANCE: return (uintptr_t)toggle_photo_enhance;
     default: return 0u;
     }
 }
@@ -759,12 +804,34 @@ static void sync_setup_rows(FxZ63Menu *state) {
     __atomic_store_n(&state->descriptor.count, (uint16_t)(STOCK_ROWS + 1u + count), __ATOMIC_RELEASE);
 }
 
+static void sync_photo_enhance_rows(FxZ63Menu *state) {
+    if (!state || !state->owner || !state->photo_enhance_installed ||
+        !state->photo_enhance_stock_rows || !state->photo_enhance_stock_events ||
+        !state->photo_enhance_stock_handlers || !state->photo_enhance_stock_desc) return;
+    if (!fx_z63_photo_enhance_menu_allowed(state->owner)) {
+        state->photo_enhance_page.descriptor.count = 0u;
+        return;
+    }
+    if (fx_z63_photo_enhance_layout(
+            &state->photo_enhance_page, fx_z63_page_original(2u, PHOTO_SHOOT_PAGE),
+            state->photo_enhance_stock_desc,
+            state->photo_enhance_stock_rows, state->photo_enhance_stock_events,
+            state->photo_enhance_stock_handlers, FLICKER_ROW_TEXT, 0x7f48u,
+            DARK_CURRENT_ROW_TEXT, 0x7f49u, (uintptr_t)cycle_flicker,
+            (uintptr_t)cycle_dark_current, PHOTO_SHOOT_PAGE) == FX_OK) {
+        state->photo_enhance_page.descriptor.count = FX_Z63_PHOTO_ENHANCE_ROWS;
+    } else {
+        state->photo_enhance_page.descriptor.count = 0u;
+    }
+}
+
 void fx_z63_menu_sync_projection(FxZ63PortState *owner) {
     if (!owner) return;
     FxZ63Menu *state = (FxZ63Menu *)atomic_load_explicit(&owner->menu, memory_order_acquire);
     if (state) {
         sync_setup_rows(state);
         (void)sync_layouts(state);
+        sync_photo_enhance_rows(state);
     }
 }
 
@@ -1503,6 +1570,28 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     }
 #endif
 
+    {
+        const FxNativePage *photo = fx_z63_page_original(2u, PHOTO_SHOOT_PAGE);
+        const FxNativeDescriptor *photo_desc = photo
+            ? (const FxNativeDescriptor *)(uintptr_t)photo->descriptor : 0;
+        if (photo && photo->identity == UINT32_C(0x001b0002) && photo_desc &&
+            photo_desc->count == FX_Z63_PHOTO_ENHANCE_STOCK_ROWS &&
+            photo_desc->rows && photo_desc->events && photo_desc->header) {
+            const FxNativeRow *photo_rows =
+                (const FxNativeRow *)(uintptr_t)photo_desc->rows;
+            const uintptr_t *photo_events =
+                (const uintptr_t *)(uintptr_t)photo_desc->events;
+            if (photo_rows[0].word[6] == 0x2d8bu && photo_events[0]) {
+                state->photo_enhance_stock_rows = photo_rows;
+                state->photo_enhance_stock_events = photo_events;
+                state->photo_enhance_stock_handlers =
+                    (const FxNativeEvent *)(uintptr_t)photo_events[0];
+                state->photo_enhance_stock_desc = photo_desc;
+                state->photo_enhance_installed = 1u;
+            }
+        }
+    }
+
     state->descriptor = *stock;
     memcpy(state->rows + 1, rows, STOCK_ROWS * sizeof(*rows));
     memcpy(state->events + 1, (const void *)stock->events, STOCK_ROWS * sizeof(*state->events));
@@ -1515,6 +1604,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     state->descriptor.events = (uintptr_t)state->events;
     sync_setup_rows(state);
     (void)sync_layouts(state);
+    if (state->photo_enhance_installed) sync_photo_enhance_rows(state);
 
     FxNativeTextBank *bank = 0;
     if (fx_native_text_bank_create((FxIndexMemory){0, fx_card_boot_allocate, fx_card_boot_release}, fonts, attributes,
@@ -1589,6 +1679,7 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
          page == FX_Z63_PIXEL_FRAMES_PAGE ||
          page == FX_Z63_PHOTO_IMAGE_PAGE || page == FX_Z63_PHOTO_AREA_PAGE ||
          page == FX_Z63_PHOTO_TONE_PAGE ||
+         page == PHOTO_SHOOT_PAGE ||
          page == 0x92u || page == 0x266u || page == 0x169u || page == 0x16au)) {
         fx_z63_menu_install(owner);
     }
@@ -1600,6 +1691,12 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
         if (page == FOCUS_CATEGORY_PAGE) return &state->focus_menu.page;
         if (page == SYSTEM_CATEGORY_PAGE) return &state->system_menu.page;
         (void)sync_layouts(state);
+        if (state->photo_enhance_installed &&
+            fx_z63_photo_enhance_menu_allowed(state->owner) &&
+            state->photo_enhance_page.descriptor.count == FX_Z63_PHOTO_ENHANCE_ROWS &&
+            page == PHOTO_SHOOT_PAGE) {
+            return &state->photo_enhance_page.page;
+        }
         if (state->photo_installed &&
             fx_z63_photo_tools_menu_allowed(state->owner)) {
             if (page == FX_Z63_PHOTO_IMAGE_PAGE &&
@@ -1752,6 +1849,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_DEBUG_BRIDGE]    = {u"调试桥",         u"偵錯橋"},
         [Z63_FEATURE_PIXEL_SHIFT]     = {u"像素位移合成",   u"像素位移合成"},
         [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片工具扩展",   u"相片工具擴展"},
+        [Z63_FEATURE_PHOTO_ENHANCE]   = {u"照片增强",       u"照片增強"},
     };
     if (id_code >= 1u && id_code < 32u && labels[id_code][li][0])
         return labels[id_code][li];
@@ -1819,6 +1917,12 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     static const uint16_t prores_row[4][28] = {
         u"ProRes 质量: HQ", u"ProRes 质量: Standard",
         u"ProRes 质量: LT", u"ProRes 质量: Proxy",
+    };
+    static const uint16_t flicker_row[3][24] = {
+        u"延时曝光平滑: 关闭", u"延时曝光平滑: 柔和", u"延时曝光平滑: 强",
+    };
+    static const uint16_t dark_row[2][24] = {
+        u"长曝暗电流门限: 标准", u"长曝暗电流门限: 扩展",
     };
     static const uint16_t opengate_row[FX_Z63_ITEM51_OG_TEXT_COUNT][32] = {
         u"[FX 3:2] 6048x4032 30p", u"[FX 3:2] 6048x4032 25p",
@@ -1981,7 +2085,9 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         *bytes = length * (uint32_t)sizeof(uint16_t);
         return;
     }
-    if (id >= (int32_t)FENESTRA_TEXT && id < (int32_t)VIDEO_HELP_END && state) {
+    if (((id >= (int32_t)FENESTRA_TEXT && id < (int32_t)VIDEO_HELP_END) ||
+         (id >= (int32_t)FLICKER_ROW_TEXT && id < (int32_t)ENHANCE_TEXT_END)) &&
+        state) {
         uint32_t li = language == 9 ? 1u : 0u;
         if (id >= (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE &&
             id < (int32_t)(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT)) {
@@ -1996,7 +2102,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             } else {
                 *text = u"";
             }
-        } else if (id >= (int32_t)VIDEO_HELP) {
+        } else if (id >= (int32_t)VIDEO_HELP && id < (int32_t)VIDEO_HELP_END) {
             static const uint16_t *const help[] = {
                 u"画质与文件大小均衡。", u"码率较低，文件较小。", u"低码率，适合代理剪辑。",
                 u"后期调色时选用 S-Log3。", u"后期调色时选用 Log3G10。",
@@ -2018,6 +2124,12 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             } else {
                 *text = u"";
             }
+        } else if (id == FLICKER_ROW_TEXT) {
+            uint32_t level = fx_z63_photo_enhance_flicker(state->owner);
+            *text = flicker_row[level < FX_Z63_FLICKER_SMOOTH_COUNT ? level : 0u];
+        } else if (id == DARK_CURRENT_ROW_TEXT) {
+            *text = dark_row[
+                fx_z63_photo_enhance_dark_current(state->owner) != 0u ? 1u : 0u];
         } else if (id == H265_TITLE_TEXT) {
             *text = h265_title;
         } else if (id == NRAW_TITLE_TEXT) {

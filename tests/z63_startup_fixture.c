@@ -17,6 +17,9 @@ void fx_z63_debug_prepare(FxZ63PortState *state) { (void)state; }
 void fx_z63_debug_shutdown(FxZ63PortState *state) { (void)state; }
 void fx_z63_ai_init(FxZ63AiModels *state) { (void)state; }
 void fx_z63_photo_tools_init(FxZ63PhotoTools *photo) { (void)photo; }
+void fx_z63_photo_enhance_init(FxZ63PhotoEnhance *photo) { (void)photo; }
+int fx_z63_photo_enhance_menu_allowed(const FxZ63PortState *port) { (void)port; return 0; }
+void fx_z63_photo_enhance_arm(FxZ63PortState *port) { (void)port; }
 #include "card_boot_profile.h"
 #include "fenestra_text.h"
 #include <assert.h>

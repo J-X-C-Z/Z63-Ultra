@@ -140,6 +140,16 @@ NRAW_FLAGS = (
     '--defsym=fx_z63_r3d_row_epilog=0x40d22260',
 )
 
+PHOTO_ENHANCE_ROUTES = (
+    (0x403ffcd4, 0x14337dbf, 0, 'fx_z63_photo_exposure_gate'),
+    (0x406294a8, 0x34000080, 0, 'fx_z63_photo_lenr_gate'),
+)
+PHOTO_ENHANCE_FLAGS = (
+    '--defsym=fx_z63_photo_stock_set=0x410df3d0',
+    '--defsym=fx_z63_photo_stock_lenr_run=0x406294ac',
+    '--defsym=fx_z63_photo_stock_lenr_skip=0x406294b8',
+)
+
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
 # through. The gate only counts when the Fenestra master switch is On.
 MOVIE_TRACE_ROUTES = (
@@ -464,6 +474,15 @@ def nraw_routes(original):
     return routes
 
 
+def photo_enhance_routes(original):
+    routes = []
+    for site, before, link, gate in PHOTO_ENHANCE_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 photo-enhance preimage differs at {site:#x}')
+        routes.append((site, before, link, gate, False))
+    return routes
+
+
 def movie_trace_routes(original):
     routes = []
     for site, before, link, gate in MOVIE_TRACE_ROUTES:
@@ -629,6 +648,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(MOVIE_TRACE_FLAGS)
     routes.extend(nraw_routes(original))
     flags.extend(NRAW_FLAGS)
+    routes.extend(photo_enhance_routes(original))
+    flags.extend(PHOTO_ENHANCE_FLAGS)
     if h265_quality:
         routes.extend(h265_routes(original))
         flags.extend(H265_FLAGS)
@@ -765,6 +786,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/prores_writer_routes.S',
         'src/platform/z63_c201/r3d_ne.c',
         'src/platform/z63_c201/photo_color.c',
+        'src/platform/z63_c201/photo_enhance.c',
+        'src/platform/z63_c201/photo_enhance_routes.S',
+        'src/platform/z63_c201/photo_enhance_menu.c',
         'src/platform/z63_c201/resources.c',
         'src/platform/z63_c201/assets/log_preload.c',
         'src/platform/z63_c201/assets/font_loader.c',

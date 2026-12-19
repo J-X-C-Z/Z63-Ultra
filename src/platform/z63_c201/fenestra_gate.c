@@ -1,6 +1,7 @@
 #include "fenestra_gate.h"
 #include "item51.h"
 #include "photo_tools.h"
+#include "photo_enhance.h"
 #include "storage_paths.h"
 #include "item51_runtime.h"
 #include "nlog_nr_runtime.h"
@@ -15,6 +16,7 @@
 
 extern int fx_card_port_boot_aborted(void);
 extern int fx_card_port_card_mounted(void);
+extern int fx_card_port_attachment_ready(void);
 extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);
 extern uint32_t fx_z63_journal_native_write(int32_t, const void *, uint32_t, uint32_t *, void *);
 extern void fx_z63_debug_revoke(FxZ63PortState *) __attribute__((weak));
@@ -25,6 +27,7 @@ extern uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value);
 #define GATE_CFG_PATH FX_Z63_CONFIG_DIR "\\GATE.CFG"
 #define GATE_CFG_MAGIC "FXGT2\0\0"
 #define GATE_CFG_MAGIC_V1 "FXGT1\0\0"
+#define GATE_LEGACY_ENABLED_MASK UINT32_C(0x01ffffff)
 
 typedef struct {
     char magic[8];
@@ -124,6 +127,8 @@ static int host_feature_arm(void *ctx, const z63_extension_desc_t *desc)
     default:
         break;
     }
+    if (desc->id_code == Z63_FEATURE_PHOTO_ENHANCE && fx_card_port_attachment_ready())
+        fx_z63_photo_enhance_arm(port);
     port->fenestra_armed_mask |= feature_bit(desc->id_code);
     return Z63_GATE_OK;
 }
@@ -239,6 +244,10 @@ static int host_feature_rollback(void *ctx, const z63_extension_desc_t *desc)
         if (fx_z63_photo_tools_rollback(port) != FX_OK)
             return Z63_GATE_ERR_ROLLBACK;
         break;
+    case Z63_FEATURE_PHOTO_ENHANCE:
+        if (fx_z63_photo_enhance_rollback(port) < 0)
+            return Z63_GATE_ERR_ROLLBACK;
+        break;
     default:
         break;
     }
@@ -284,6 +293,9 @@ static int host_feature_reset(void *ctx, const z63_extension_desc_t *desc)
         break;
     case Z63_FEATURE_PHOTO_TOOLS:
         fx_z63_photo_tools_reset(port);
+        break;
+    case Z63_FEATURE_PHOTO_ENHANCE:
+        fx_z63_photo_enhance_reset(port);
         break;
     default:
         break;
@@ -335,7 +347,7 @@ static int host_state_load(void *ctx, int *out_master_on,
         if (rec.crc32 != expected_crc)
             return Z63_GATE_ERR_STATE;
         *out_master_on = rec.master_on != 0u ? 1 : 0;
-        *out_enabled_mask = UINT32_MAX;
+        *out_enabled_mask = GATE_LEGACY_ENABLED_MASK;
         return 1;
     }
     return Z63_GATE_ERR_STATE;

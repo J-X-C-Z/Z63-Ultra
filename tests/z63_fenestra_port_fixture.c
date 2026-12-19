@@ -3,6 +3,8 @@
 #include "sdk.h"
 #include "fenestra_gate.h"
 #include "menu_layout.h"
+#include "photo_enhance.h"
+#include "photo_enhance_menu.h"
 #include "fenestra_native_menu.h"
 #include "fenestra_native_font.h"
 #include "fenestra_hooks.h"
@@ -31,6 +33,10 @@ static uint8_t g_gate_cfg[64];
 static uint32_t g_gate_cfg_len;
 static int g_gate_cfg_present;
 static uint32_t g_gate_cfg_pos;
+static uint8_t g_photo_cfg[64];
+static uint32_t g_photo_cfg_len;
+static int g_photo_cfg_present;
+static uint32_t g_photo_cfg_pos;
 static uint32_t g_gate_open_flags;
 static uint32_t g_gate_write_short;
 static uint32_t g_gate_write_error;
@@ -81,6 +87,11 @@ static uintptr_t g_monitor_events[FX_Z63_MONITOR_STOCK_ROWS];
 static FxNativeEvent g_monitor_nav[FX_Z63_MENU_HANDLER_EVENTS];
 static FxNativeEvent g_monitor_row29[23];
 static uintptr_t g_monitor_callbacks[5] = {1u, 1u, 1u, 1u, 1u};
+static FxNativePage g_photo27_page;
+static FxNativeDescriptor g_photo27_desc;
+static FxNativeRow g_photo27_rows[FX_Z63_PHOTO_ENHANCE_STOCK_ROWS];
+static uintptr_t g_photo27_events[FX_Z63_PHOTO_ENHANCE_STOCK_ROWS];
+static FxNativeEvent g_photo27_handlers[FX_Z63_PHOTO_ENHANCE_HANDLER_EVENTS];
 static uint8_t g_stock_fonts[3285];
 static uint8_t g_stock_attr_lang1[3285];
 static uintptr_t g_stock_attrs[29];
@@ -152,6 +163,11 @@ int32_t fx_card_boot_open(void *ctx, const char *path, uint32_t mode) {
         g_gate_cfg_pos = 0u;
         return 11;
     }
+    if (strcmp(path, "A:\\FENESTRA\\PHOTOENH.CFG") == 0) {
+        if (!g_photo_cfg_present) return -1;
+        g_photo_cfg_pos = 0u;
+        return 13;
+    }
     if (strcmp(path, Z63_ASSETS_FONT_PATH) == 0) {
         ++g_hif_opens;
         g_hif_pos = 0u;
@@ -185,6 +201,15 @@ uint32_t fx_card_boot_read_native(void *ctx, int32_t fd, void *buf, uint32_t len
         if (actual) *actual = n;
         return 0u;
     }
+    if (fd == 13) {
+        uint32_t avail = g_photo_cfg_pos < g_photo_cfg_len
+            ? g_photo_cfg_len - g_photo_cfg_pos : 0u;
+        uint32_t n = len < avail ? len : avail;
+        if (n) memcpy(buf, g_photo_cfg + g_photo_cfg_pos, n);
+        g_photo_cfg_pos += n;
+        if (actual) *actual = n;
+        return 0u;
+    }
     return 1u;
 }
 
@@ -208,19 +233,35 @@ int32_t fx_z63_journal_native_open(const char *path, uint32_t flags, uint32_t at
         g_gate_cfg_pos = 0u;
         return 21;
     }
+    if (path && strcmp(path, "A:\\FENESTRA\\PHOTOENH.CFG") == 0) {
+        g_photo_cfg_len = 0u;
+        g_photo_cfg_pos = 0u;
+        return 22;
+    }
     return -1;
 }
 
 uint32_t fx_z63_journal_native_write(int32_t fd, const void *data, uint32_t bytes, uint32_t *done, void *arg) {
     (void)arg;
-    if (fd != 21 || bytes > sizeof(g_gate_cfg)) return 1u;
-    uint32_t stored = bytes > g_gate_write_short ? bytes - g_gate_write_short : 0u;
-    if (stored) memcpy(g_gate_cfg, data, stored);
-    g_gate_cfg_len = stored;
-    g_gate_cfg_pos = 0u;
-    g_gate_cfg_present = 1;
-    if (done) *done = stored;
-    return g_gate_write_error;
+    if (fd == 21) {
+        if (bytes > sizeof(g_gate_cfg)) return 1u;
+        uint32_t stored = bytes > g_gate_write_short ? bytes - g_gate_write_short : 0u;
+        if (stored) memcpy(g_gate_cfg, data, stored);
+        g_gate_cfg_len = stored;
+        g_gate_cfg_pos = 0u;
+        g_gate_cfg_present = 1;
+        if (done) *done = stored;
+        return g_gate_write_error;
+    }
+    if (fd == 22) {
+        if (bytes > sizeof(g_photo_cfg)) return 1u;
+        memcpy(g_photo_cfg, data, bytes);
+        g_photo_cfg_len = bytes;
+        g_photo_cfg_present = 1;
+        if (done) *done = bytes;
+        return 0u;
+    }
+    return 1u;
 }
 
 /* Stubs for other Port modules not under menu/gate test. */
@@ -251,11 +292,41 @@ FxResult fx_z63_record_resource(uint32_t o, FxPlatformOwner *w, uint64_t t, uint
 FxResult fx_z63_nraw_resource(uint32_t o, FxPlatformOwner *w, uint64_t t, uint64_t *c, const FxServiceRequest *q, FxServiceReply *a) { (void)o; (void)w; (void)t; (void)c; (void)q; (void)a; return FX_OK; }
 uint32_t fx_z63_raw_setting_get(uint32_t k) { (void)k; return 0u; }
 int fx_test_z63_photo_preimage_ok = 1;
+uint32_t fx_test_z63_photo_enhance_stock[2] = {0u, 0u};
+uint32_t fx_test_z63_photo_enhance_exposure[FX_Z63_EXPOSURE_TRACKED_COUNT] = {
+    0u, 0u, 0u,
+};
+uint32_t fx_test_z63_photo_enhance_release = 0u;
+uint32_t fx_test_z63_photo_enhance_set_calls = 0u;
+int fx_test_z63_photo_enhance_preimage_ok = 1;
+uint32_t fx_test_z63_photo_enhance_cfg_read(uint8_t *out, uint32_t capacity) {
+    if (!out || !capacity) return 0u;
+    uint32_t bytes = g_photo_cfg_len < capacity ? g_photo_cfg_len : capacity;
+    memcpy(out, g_photo_cfg, bytes);
+    return bytes;
+}
+uint32_t fx_test_z63_photo_enhance_cfg_write(const uint8_t *data, uint32_t bytes) {
+    if (!data || bytes > sizeof(g_photo_cfg)) return 0u;
+    memcpy(g_photo_cfg, data, bytes);
+    g_photo_cfg_len = bytes;
+    g_photo_cfg_present = 1;
+    return bytes;
+}
 uint32_t fx_z63_photo_setting_get(uint32_t k) {
-    return k == UINT32_C(0x00002026) ? 0u : 0u;
+    if (k == FX_Z63_KEY_EXPOSURE_SMOOTHING)
+        return fx_test_z63_photo_enhance_stock[0];
+    if (k == FX_Z63_KEY_LONG_EXPOSURE_NR)
+        return fx_test_z63_photo_enhance_stock[1];
+    return fx_test_z63_photo_enhance_release;
 }
 uint32_t fx_z63_photo_setting_set(uint32_t k, uint32_t v) {
-    (void)k; (void)v;
+    if (k == FX_Z63_KEY_EXPOSURE_SMOOTHING)
+        fx_test_z63_photo_enhance_stock[0] = v;
+    else if (k == FX_Z63_KEY_LONG_EXPOSURE_NR)
+        fx_test_z63_photo_enhance_stock[1] = v;
+    else
+        fx_test_z63_photo_enhance_release = v;
+    ++fx_test_z63_photo_enhance_set_calls;
     return 1u;
 }
 uint32_t fx_z63_photo_ui_find(FxNativePage *p, uint32_t item) {
@@ -331,6 +402,7 @@ FxNativePage *fx_z63_page_original(uint32_t g, uint32_t id) {
     (void)g;
     if ((id & 0xffffu) == 0x010au) return &g_video_page;
     if ((id & 0xffffu) == 0x0193u) return &g_monitor_page;
+    if ((id & 0xffffu) == 0x001bu) return &g_photo27_page;
     return &g_setup_page;
 }
 void fx_z63_text_original(int32_t l, int32_t id, const uint16_t **t, uint32_t *b) { (void)l; (void)id; static const uint16_t s[] = u"stock"; *t = s; *b = 10u; }
@@ -453,6 +525,28 @@ static void init_stock_menu_fixture(void) {
     g_stock_desc.events = (uintptr_t)g_stock_events;
     g_setup_page.identity = (690u << 16) | 2u;
     g_setup_page.descriptor = (uintptr_t)&g_stock_desc;
+    memset(&g_photo27_page, 0, sizeof(g_photo27_page));
+    memset(&g_photo27_desc, 0, sizeof(g_photo27_desc));
+    memset(g_photo27_rows, 0, sizeof(g_photo27_rows));
+    memset(g_photo27_events, 0, sizeof(g_photo27_events));
+    memset(g_photo27_handlers, 0, sizeof(g_photo27_handlers));
+    g_photo27_handlers[0].event = 0x2abu;
+    g_photo27_handlers[5].event = 0x2b3u;
+    g_photo27_handlers[6].event = 0x2b8u;
+    g_photo27_handlers[9].event = 0x2ccu;
+    g_photo27_handlers[11].event = 0x2dbu;
+    g_photo27_handlers[FX_Z63_PHOTO_ENHANCE_HANDLER_EVENTS - 1u].event = 0x141u;
+    g_photo27_rows[0].word[4] = UINT32_C(0x00101045);
+    g_photo27_rows[0].word[6] = 0x2d8bu;
+    g_photo27_events[0] = (uintptr_t)g_photo27_handlers;
+    g_photo27_desc.flags = UINT32_C(0x80001003);
+    g_photo27_desc.header = (uintptr_t)g_stock_header;
+    g_photo27_desc.rows = (uintptr_t)g_photo27_rows;
+    g_photo27_desc.events = (uintptr_t)g_photo27_events;
+    g_photo27_desc.count = FX_Z63_PHOTO_ENHANCE_STOCK_ROWS;
+    g_photo27_page.identity = UINT32_C(0x001b0002);
+    g_photo27_page.descriptor = (uintptr_t)&g_photo27_desc;
+    g_photo27_page.callbacks = 0u;
     for (uint32_t i = 0u; i < 29u; ++i) g_stock_attrs[i] = (uintptr_t)g_stock_attr_lang1;
     atomic_store(&g_font_root, (uintptr_t)g_stock_fonts);
     atomic_store(&g_attr_root, (uintptr_t)g_stock_attrs);
@@ -707,13 +801,14 @@ int main(void) {
     assert(video_cat_page && video_cat_page != &g_setup_page);
     assert(focus_page && focus_page != &g_setup_page);
     assert(system_page && system_page != &g_setup_page);
-    assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 3u);
+    assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 4u);
     assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 8u);
     assert(((FxNativeDescriptor *)(uintptr_t)focus_page->descriptor)->count == 2u);
     assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 3u);
     assert(category_row((FxNativeMenu *)photo_page, u"RAW 画质") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)photo_page, u"像素位移合成") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)photo_page, u"照片工具扩展") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)photo_page, u"照片增强") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"R3D NE 录制") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"H.265 码率") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
@@ -740,6 +835,80 @@ int main(void) {
     }
     assert(fx_z63_menu_page(2u, FX_Z63_PHOTO_SDR_PAGE) == 0);
 
+    /* Photo enhancement: DEFAULT_OFF, native rows hidden until explicitly enabled. */
+    assert(!fx_z63_fenestra_feature_allowed(&state1, "photo_enhance"));
+    assert(fx_z63_menu_page(2u, 0x001bu) == &g_photo27_page);
+    assert(fx_z63_fenestra_gate_set_feature(
+               &state1, Z63_FEATURE_PHOTO_ENHANCE, 1) == Z63_GATE_OK);
+    FxNativePage *photo27_page = fx_z63_menu_page(2u, 0x001bu);
+    assert(photo27_page && photo27_page != &g_photo27_page);
+    FxNativeDescriptor *photo27_desc =
+        (FxNativeDescriptor *)(uintptr_t)photo27_page->descriptor;
+    assert(photo27_desc->count == FX_Z63_PHOTO_ENHANCE_ROWS);
+    FxNativeRow *photo27_rows = (FxNativeRow *)(uintptr_t)photo27_desc->rows;
+    assert(photo27_rows[0].word[0] == 3508u);
+    assert(photo27_rows[1].word[0] == 3509u);
+    assert(photo27_rows[0].word[6] == 0x7f48u);
+    assert(photo27_rows[1].word[6] == 0x7f49u);
+    assert(photo27_rows[2].word[6] == 0x2d8bu);
+    for (uint32_t r = 0u; r < 2u; ++r) {
+        assert((photo27_rows[r].word[4] & UINT32_C(0x221d)) == 0u);
+        assert((photo27_rows[r].word[4] & UINT32_C(0x40)) == UINT32_C(0x40));
+        assert(photo27_rows[r].word[5] == 0xffffu);
+    }
+    fx_z63_menu_text(1, 3508, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"延时曝光平滑: 关闭"));
+    fx_z63_menu_text(1, 3509, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"长曝暗电流门限: 标准"));
+    const uintptr_t *photo27_events =
+        (const uintptr_t *)(uintptr_t)photo27_desc->events;
+    const FxNativeEvent *flicker_handlers =
+        (const FxNativeEvent *)(uintptr_t)photo27_events[0];
+    const FxNativeEvent *dark_handlers =
+        (const FxNativeEvent *)(uintptr_t)photo27_events[1];
+    uint32_t (*flicker_cb)(void *) =
+        (uint32_t (*)(void *))(uintptr_t)flicker_handlers[5].callback;
+    uint32_t (*dark_cb)(void *) =
+        (uint32_t (*)(void *))(uintptr_t)dark_handlers[5].callback;
+    assert(flicker_handlers[5].event == 0x2b3u && dark_handlers[5].event == 0x2b3u);
+    assert(flicker_cb(0) == 0u);
+    assert(flicker_cb(&g_photo27_page) == 0u);
+    assert(flicker_cb(&g_setup_page) == 0u);
+    assert(flicker_cb((uint8_t *)photo27_page + 1u) == 0u);
+    assert(fx_z63_photo_enhance_flicker(&state1) == FX_Z63_FLICKER_SMOOTH_OFF);
+    assert(flicker_cb(photo27_page) == 1u);
+    assert(fx_z63_photo_enhance_flicker(&state1) == FX_Z63_FLICKER_SMOOTH_LOW);
+    assert(fx_test_z63_photo_enhance_stock[0] == 1u);
+    assert(dark_cb(&g_setup_page) == 0u);
+    assert(dark_cb(photo27_page) == 1u);
+    assert(fx_z63_photo_enhance_dark_current(&state1) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED);
+    assert(fx_test_z63_photo_enhance_stock[1] == 0u);
+    fx_z63_menu_text(1, 3508, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"延时曝光平滑: 柔和"));
+    fx_z63_menu_text(1, 3509, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"长曝暗电流门限: 扩展"));
+    assert(g_photo_cfg_len == 16u && memcmp(g_photo_cfg, "FXPH1\0\0\0", 8u) == 0);
+    assert(fx_z63_fenestra_gate_set_feature(
+               &state1, Z63_FEATURE_PHOTO_ENHANCE, 0) == Z63_GATE_OK);
+    assert(fx_z63_menu_page(2u, 0x001bu) == &g_photo27_page);
+    assert(fx_z63_photo_enhance_flicker(&state1) == FX_Z63_FLICKER_SMOOTH_OFF);
+    assert(fx_z63_photo_enhance_dark_current(&state1) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_STOCK);
+    assert(fx_test_z63_photo_enhance_stock[0] == 0u);
+    assert(fx_z63_fenestra_gate_set_feature(
+               &state1, Z63_FEATURE_PHOTO_ENHANCE, 1) == Z63_GATE_OK);
+    assert(fx_z63_photo_enhance_flicker(&state1) == FX_Z63_FLICKER_SMOOTH_LOW);
+    assert(fx_z63_photo_enhance_dark_current(&state1) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED);
+    assert(fx_z63_photo_enhance_select_flicker(
+               &state1, FX_Z63_FLICKER_SMOOTH_OFF) == FX_OK);
+    assert(fx_z63_photo_enhance_select_dark_current(
+               &state1, FX_Z63_DARK_CURRENT_THRESHOLD_STOCK) == FX_OK);
+    assert(fx_z63_fenestra_gate_set_feature(
+               &state1, Z63_FEATURE_PHOTO_ENHANCE, 0) == Z63_GATE_OK);
+    assert(fx_z63_menu_page(2u, 0x001bu) == &g_photo27_page);
+
     FxNativeDescriptor *setup_desc = (FxNativeDescriptor *)(uintptr_t)g_setup_page.descriptor;
     assert(setup_desc->count == 51u); /* 1 Fenestra + 50 stock; unready Setup rows hidden */
     assert(fx_z63_menu_font(1, 3285) == Z63_FONT_FID_ZH_CN);
@@ -747,7 +916,7 @@ int main(void) {
     fx_z63_menu_text(1, 3286, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Fenestra 总开关: 开启"));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"状态: 已启用 12/12 · MiSans"));
+    assert(u16_eq(txt, u"状态: 已启用 12/13 · MiSans"));
     fx_z63_menu_text(1, 3288, &txt, &txt_bytes);
     assert(u16_eq(txt, u"恢复默认设置"));
     fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
@@ -1183,6 +1352,8 @@ int main(void) {
     assert(fx_z63_fenestra_feature_allowed(&legacy, "nraw_tier") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "desqueeze") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "debug_bridge") == 1);
+    assert(fx_z63_fenestra_feature_allowed(&legacy, "photo_enhance") == 0);
+    assert(fx_z63_fenestra_feature_allowed(&legacy, "item51.custom_lut") == 0);
     assert(g_gate_cfg_len == 20u && memcmp(g_gate_cfg, "FXGT2\0\0", 8u) == 0);
 
     /* 7. Persistence save/readback host negative cases and normal round trip. */
@@ -1266,6 +1437,72 @@ int main(void) {
     assert(saved_crc == fixture_crc32(g_gate_cfg, 16u));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
     assert(!u16_eq(txt, u"状态: 保存失败"));
+
+    /* 8. PHOTOENH.CFG persists across master/feature cycles and fails closed. */
+    init_stock_menu_fixture();
+    g_gate_cfg_present = 0;
+    g_photo_cfg_present = 0;
+    g_photo_cfg_len = 0u;
+    memset(g_photo_cfg, 0, sizeof(g_photo_cfg));
+    fx_test_z63_photo_enhance_stock[0] = 0u;
+    fx_test_z63_photo_enhance_stock[1] = 0u;
+    fx_test_z63_photo_enhance_release = 0u;
+    fx_test_z63_photo_enhance_preimage_ok = 1;
+    FxZ63PortState persisted;
+    memset(&persisted, 0, sizeof(persisted));
+    g_port = &persisted;
+    fx_z63_ptp_init(&persisted.ptp);
+    fx_z63_debug_prepare(&persisted);
+    fx_z63_ptp_probe(&persisted);
+    assert(fx_z63_fenestra_gate_boot(&persisted) == Z63_GATE_OK);
+    assert(!fx_z63_fenestra_feature_allowed(&persisted, "photo_enhance"));
+    assert(fx_z63_fenestra_gate_set_feature(
+               &persisted, Z63_FEATURE_PHOTO_ENHANCE, 1) == Z63_GATE_OK);
+    assert(fx_z63_photo_enhance_select_flicker(
+               &persisted, FX_Z63_FLICKER_SMOOTH_HIGH) == FX_OK);
+    assert(fx_z63_photo_enhance_select_dark_current(
+               &persisted, FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED) == FX_OK);
+    assert(g_photo_cfg_len == 16u && memcmp(g_photo_cfg, "FXPH1\0\0\0", 8u) == 0);
+    assert(fx_test_z63_photo_enhance_stock[0] == 1u);
+    assert(fx_z63_fenestra_gate_set_master(&persisted, 0) == Z63_GATE_OK);
+    assert(fx_z63_photo_enhance_flicker(&persisted) == FX_Z63_FLICKER_SMOOTH_OFF);
+    assert(fx_z63_photo_enhance_dark_current(&persisted) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_STOCK);
+    assert(fx_test_z63_photo_enhance_stock[0] == 0u);
+    assert(fx_z63_fenestra_gate_set_master(&persisted, 1) == Z63_GATE_OK);
+    assert(fx_z63_photo_enhance_flicker(&persisted) == FX_Z63_FLICKER_SMOOTH_HIGH);
+    assert(fx_z63_photo_enhance_dark_current(&persisted) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_EXTENDED);
+    assert(fx_test_z63_photo_enhance_stock[0] == 1u);
+    g_photo_cfg[g_photo_cfg_len - 1u] ^= 0xffu;
+    assert(fx_z63_fenestra_gate_set_master(&persisted, 0) == Z63_GATE_OK);
+    assert(fx_z63_fenestra_gate_set_master(&persisted, 1) == Z63_GATE_OK);
+    assert(fx_z63_photo_enhance_flicker(&persisted) == FX_Z63_FLICKER_SMOOTH_OFF);
+    assert(fx_z63_photo_enhance_dark_current(&persisted) ==
+           FX_Z63_DARK_CURRENT_THRESHOLD_STOCK);
+    assert(fx_test_z63_photo_enhance_stock[0] == 0u);
+
+    /* 9. Direct Photo shooting page open lazily installs the menu slice. */
+    init_stock_menu_fixture();
+    g_gate_cfg_present = 0;
+    g_photo_cfg_present = 0;
+    g_photo_cfg_len = 0u;
+    fx_test_z63_photo_enhance_stock[0] = 0u;
+    fx_test_z63_photo_enhance_stock[1] = 0u;
+    FxZ63PortState direct_photo;
+    memset(&direct_photo, 0, sizeof(direct_photo));
+    g_port = &direct_photo;
+    fx_z63_ptp_init(&direct_photo.ptp);
+    fx_z63_debug_prepare(&direct_photo);
+    fx_z63_ptp_probe(&direct_photo);
+    assert(fx_z63_fenestra_gate_boot(&direct_photo) == Z63_GATE_OK);
+    assert(fx_z63_menu_page(2u, 0x001bu) == &g_photo27_page);
+    assert(fx_z63_fenestra_gate_set_feature(
+               &direct_photo, Z63_FEATURE_PHOTO_ENHANCE, 1) == Z63_GATE_OK);
+    FxNativePage *direct_photo_page = fx_z63_menu_page(2u, 0x001bu);
+    assert(direct_photo_page && direct_photo_page != &g_photo27_page);
+    assert(((FxNativeDescriptor *)(uintptr_t)direct_photo_page->descriptor)->count ==
+           FX_Z63_PHOTO_ENHANCE_ROWS);
 
     printf("ALL C2.01 PORT FENESTRA GATE INTEGRATION TESTS PASSED!\n");
     return 0;
