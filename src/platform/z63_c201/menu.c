@@ -700,6 +700,7 @@ static uint32_t toggle_master(void *context) {
         ? 1u : 0u;
 }
 
+static uint32_t one_click_all(void *context) __attribute__((unused));
 static uint32_t one_click_all(void *context) {
     (void)context;
     FxZ63Menu *state = menu_state();
