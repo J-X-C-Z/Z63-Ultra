@@ -596,8 +596,8 @@ static void test_first_boot_and_gate(void)
     assert(h.font_open_count == 2);
 
     int resets_before = h.reset_calls;
-    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_NRAW_OPENGATE, 1) == 0);
-    assert(z63_fenestra_adapter_feature_allowed(&adapter, "nraw_opengate"));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_NRAW_OPENGATE, 1) == Z63_GATE_ERR_GATED);
+    assert(!z63_fenestra_adapter_feature_allowed(&adapter, "nraw_opengate"));
     int rollbacks_before = h.rollback_calls;
     assert(z63_fenestra_adapter_restore_factory(&adapter) == 0);
     assert(adapter.gate.master_on == 0 && adapter.font_armed == 0);
