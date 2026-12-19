@@ -1,4 +1,5 @@
 #include "photo_roi.h"
+#include <string.h>
 
 #define FX_U32_LIMIT UINT64_C(0x100000000)
 
@@ -225,6 +226,29 @@ int fx_z63_photo_roi_plane_span(const FxZ63PhotoRoiRect *roi,
     return 1;
 }
 
+int fx_z63_photo_roi_copy_plane(const FxZ63PhotoRoiRect *roi,
+                                const FxZ63PhotoRoiPlane *plane,
+                                const uint8_t *src, uint8_t *dst,
+                                uint64_t dst_pitch, uint64_t dst_capacity) {
+    FxZ63PhotoRoiSpan span;
+    uint64_t row_bytes;
+    uint64_t rows;
+    uint64_t y;
+    if (!src || !dst || dst_pitch == 0u ||
+        !fx_z63_photo_roi_plane_span(roi, plane, &span)) return 0;
+    row_bytes = span.row_bytes;
+    rows = (uint64_t)roi->h / plane->vsub;
+    if (dst_pitch < row_bytes || rows == 0u ||
+        rows > (UINT64_MAX / dst_pitch) ||
+        (rows - 1u) * dst_pitch > dst_capacity ||
+        row_bytes > dst_capacity - (rows - 1u) * dst_pitch) return 0;
+    for (y = 0u; y < rows; ++y) {
+        uint64_t src_off = span.first + y * plane->pitch;
+        uint64_t dst_off = y * dst_pitch;
+        memcpy(dst + dst_off, src + src_off, (size_t)row_bytes);
+    }
+    return 1;
+}
 int fx_z63_photo_roi_rect_contains(const FxZ63PhotoRoiRect *rect,
                                    uint32_t x, uint32_t y) {
     uint64_t x1;
@@ -383,3 +407,4 @@ int fx_z63_photo_roi_af_box(const FxZ63PhotoRoiRect *roi,
     out_box->h = (uint32_t)side;
     return 1;
 }
+

@@ -68,6 +68,11 @@ int fx_z63_photo_roi_fit(uint32_t full_w, uint32_t full_h,
 int fx_z63_photo_roi_area(FxZ63PhotoRoiArea area, uint32_t full_w, uint32_t full_h,
                           FxZ63PhotoRoiRect *out);
 
+int fx_z63_photo_roi_copy_plane(const FxZ63PhotoRoiRect *roi,
+                                const FxZ63PhotoRoiPlane *plane,
+                                const uint8_t *src, uint8_t *dst,
+                                uint64_t dst_pitch, uint64_t dst_capacity);
+
 int fx_z63_photo_roi_plane_span(const FxZ63PhotoRoiRect *roi,
                                 const FxZ63PhotoRoiPlane *plane,
                                 FxZ63PhotoRoiSpan *out);
@@ -91,3 +96,4 @@ int fx_z63_photo_roi_af_box(const FxZ63PhotoRoiRect *roi,
                             FxZ63PhotoRoiRect *out_box);
 
 #endif
+

@@ -690,7 +690,10 @@ static void test_photo_roi_planes(void) {
     assert(!fx_z63_photo_roi_plane_span(&roi, &plane, NULL));
 }
 
+static void test_photo_roi_copy(void);
+
 int main(void) {
+    test_photo_roi_copy();
     test_photo_tools_state();
     test_image_area_layout();
     test_area_layout();
@@ -702,3 +705,19 @@ int main(void) {
     printf("PASS item51 photo tools: menu/gate/state/rollback/preimage/photo_roi\n");
     return 0;
 }
+static void test_photo_roi_copy(void) {
+    uint8_t src[64];
+    uint8_t dst[32];
+    FxZ63PhotoRoiRect roi = {2u, 1u, 4u, 2u};
+    FxZ63PhotoRoiPlane plane = {8u, 4u, 1u, 1u, 1u, 8u, 0u, 64u};
+    for (uint32_t i = 0u; i < 64u; ++i) src[i] = (uint8_t)i;
+    memset(dst, 0xee, sizeof(dst));
+    assert(fx_z63_photo_roi_copy_plane(&roi, &plane, src, dst, 4u, sizeof(dst)));
+    assert(dst[0] == 10u && dst[3] == 13u && dst[4] == 18u && dst[7] == 21u);
+    assert(dst[8] == 0xee);
+    assert(!fx_z63_photo_roi_copy_plane(&roi, &plane, src, dst, 3u, sizeof(dst)));
+}
+
+
+
+
