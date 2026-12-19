@@ -213,6 +213,7 @@ extern int fx_card_port_boot_aborted(void);
 extern FxNativePage *fx_z63_page_original(uint32_t, uint32_t);
 extern void fx_z63_text_original(int32_t, int32_t, const uint16_t **, uint32_t *);
 extern int fx_z63_font_original(int32_t, int32_t);
+extern uint32_t fx_z63_video_native_get(uint32_t, uint32_t *);
 extern uint64_t fx_z63_navigate_original(uint32_t);
 extern uint64_t fx_z63_bl_stock_row_state(uint64_t, uint32_t, uint32_t);
 extern void *fx_z63_bl_stock_row_value(uint64_t, uint32_t, uint32_t);
@@ -901,6 +902,21 @@ static uint32_t log_current(const FxZ63Menu *state) {
     uint32_t type = FX_Z63_LOG_NLOG;
     (void)fx_z63_item51_log_type(state->owner, &type);
     return type < FX_Z63_LOG_COUNT ? type : FX_Z63_LOG_NLOG;
+}
+
+/* Stock 0x30fc/0x30ff are the ProRes/H.265 N-Log value labels. */
+static uint32_t log_label_type(const FxZ63PortState *owner, int32_t id)
+{
+    if (!owner || (id != 0x30fc && id != 0x30ff))
+        return FX_Z63_LOG_COUNT;
+    uint32_t type = 0u, tone = 0u;
+    uint32_t key = id == 0x30fc ? FX_Z63_PRO_RES_TONE_KEY
+                                : FX_Z63_NLOG_NR_TONE_H265;
+    if (!fx_z63_item51_log_type(owner, &type) ||
+        type == FX_Z63_LOG_NLOG || type >= FX_Z63_LOG_COUNT)
+        return FX_Z63_LOG_COUNT;
+    return fx_z63_video_native_get(key, &tone) == 1u &&
+           tone == 2u ? type : FX_Z63_LOG_COUNT;
 }
 
 static uint32_t va_current(const FxZ63Menu *state) {
@@ -2187,6 +2203,14 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 break;
             }
         }
+        uint32_t length = 0u;
+        while ((*text)[length]) ++length;
+        *bytes = length * (uint32_t)sizeof(uint16_t);
+        return;
+    }
+    uint32_t log = log_label_type(state ? state->owner : 0, id);
+    if (log < FX_Z63_LOG_COUNT) {
+        *text = log_choice[log][1];
         uint32_t length = 0u;
         while ((*text)[length]) ++length;
         *bytes = length * (uint32_t)sizeof(uint16_t);

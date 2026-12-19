@@ -2,6 +2,7 @@
 #include "../src/platform/z63_c201/item51_runtime.h"
 #include "../src/platform/z63_c201/nlog_nr_runtime.h"
 #include "../src/platform/z63_c201/view_assist_runtime.h"
+#include "../src/platform/z63_c201/log_interlock.h"
 #include "h265_log3g10.h"
 #include <assert.h>
 #include <stdint.h>
@@ -14,6 +15,7 @@ uint8_t fx_test_z63_va_index;
 uint32_t fx_test_z63_va_variant;
 uint8_t fx_test_z63_va_cache_byte;
 static uint32_t settings[2];
+static uint32_t file_type, tone_h265, tone_prores;
 
 FxZ63PortState *fx_z63_port_state(void) { return &host_port; }
 FxZ63RecordSession *fx_z63_record_session_state(void) { return &host_record; }
@@ -23,6 +25,9 @@ uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value)
     if (!value) return 0u;
     if (key == FX_Z63_NLOG_NR_LEVEL_KEY) { *value = settings[0]; return 1u; }
     if (key == FX_Z63_VIEW_ASSIST_KEY) { *value = settings[1]; return 1u; }
+    if (key == UINT32_C(0x06000f06)) { *value = file_type; return 1u; }
+    if (key == FX_Z63_NLOG_NR_TONE_H265) { *value = tone_h265; return 1u; }
+    if (key == FX_Z63_NLOG_NR_TONE_PRORES) { *value = tone_prores; return 1u; }
     return 0u;
 }
 
@@ -176,6 +181,9 @@ int main(void)
     reset_va_cache();
     settings[0] = FX_Z63_NLOG_NR_LOW;
     settings[1] = FX_Z63_VIEW_ASSIST_ON;
+    file_type = UINT32_C(3);
+    tone_h265 = 2u;
+    tone_prores = 2u;
 
     assert(fx_z63_nlog_nr_apply(&host_port, FX_Z63_NLOG_NR_NORMAL) == 0);
     uint32_t value = 0u;
@@ -236,6 +244,40 @@ int main(void)
     assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_NLOG) == 1);
     assert(fx_z63_view_assist_matrix_table() == 0u);
     assert(fx_z63_view_assist_curve_table() == 0u);
+
+    /* Log type x View Assist table gate: SDR/HLG/other codecs and N-Log
+     * always keep the stock tables; custom tables require file 3/4, tone 2,
+     * a custom Log type, View Assist On, and the master/feature gates. */
+    assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_SLOG3) == 1);
+    assert(fx_z63_item51_apply_view_assist(&host_port, FX_Z63_VIEW_ASSIST_ON) == 0);
+    for (uint32_t f = 3u; f <= 4u; ++f) {
+        file_type = f;
+        if (f == 3u) tone_h265 = FX_Z63_LOG_TONE_SDR;
+        else tone_prores = FX_Z63_LOG_TONE_SDR;
+        assert(fx_z63_view_assist_matrix_table() == 0u);
+        assert(fx_z63_view_assist_curve_table() == 0u);
+        if (f == 3u) tone_h265 = FX_Z63_LOG_TONE_HLG;
+        else tone_prores = FX_Z63_LOG_TONE_HLG;
+        assert(fx_z63_view_assist_matrix_table() == 0u);
+        assert(fx_z63_view_assist_curve_table() == 0u);
+        if (f == 3u) tone_h265 = FX_Z63_LOG_TONE_NLOG;
+        else tone_prores = FX_Z63_LOG_TONE_NLOG;
+        assert(fx_z63_view_assist_matrix_table() != 0u);
+        assert(fx_z63_view_assist_curve_table() != 0u);
+    }
+    file_type = UINT32_C(2);
+    assert(fx_z63_view_assist_matrix_table() == 0u);
+    assert(fx_z63_view_assist_curve_table() == 0u);
+    file_type = UINT32_C(3);
+    tone_h265 = tone_prores = FX_Z63_LOG_TONE_NLOG;
+    assert(fx_z63_item51_apply_view_assist(&host_port, FX_Z63_VIEW_ASSIST_OFF) == 0);
+    assert(fx_z63_view_assist_matrix_table() == 0u);
+    assert(fx_z63_view_assist_curve_table() == 0u);
+    assert(fx_z63_item51_apply_view_assist(&host_port, FX_Z63_VIEW_ASSIST_ON) == 0);
+    assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_NLOG) == 1);
+    assert(fx_z63_view_assist_matrix_table() == 0u);
+    assert(fx_z63_view_assist_curve_table() == 0u);
+    assert(fx_z63_item51_select_log_type(&host_port, FX_Z63_LOG_SLOG3) == 1);
 
     /* Runtime Log type apply/restore over the mocked C2.01 slots. */
     assert(fx_z63_item51_apply_log_type(&host_port, FX_Z63_LOG_SLOG3) == 0);
@@ -319,6 +361,13 @@ int main(void)
     assert(fx_z63_view_assist_matrix_table() != 0u);
     settings[1] = FX_Z63_VIEW_ASSIST_OFF;
     assert(fx_z63_view_assist_matrix_table() == 0u);
+    atomic_store_explicit(&host_port.item51.view_assist, FX_Z63_VIEW_ASSIST_ON,
+                          memory_order_release);
+    atomic_store_explicit(&host_port.item51.view_assist_selected, 1u,
+                          memory_order_release);
+    assert(fx_z63_view_assist_matrix_table() == 0u);
+    settings[1] = FX_Z63_VIEW_ASSIST_ON;
+    assert(fx_z63_view_assist_matrix_table() != 0u);
     atomic_store_explicit(&host_port.item51.master, FX_Z63_MASTER_OFF,
                           memory_order_release);
     settings[1] = FX_Z63_VIEW_ASSIST_ON;

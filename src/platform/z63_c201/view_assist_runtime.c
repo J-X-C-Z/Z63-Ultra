@@ -1,5 +1,6 @@
 #include "view_assist_runtime.h"
 #include "item51.h"
+#include "log_interlock.h"
 #include "port.h"
 #include <stdatomic.h>
 
@@ -116,39 +117,44 @@ static const uint64_t curve_tables[8] = {
 
 static int view_assist_active(const FxZ63PortState *port)
 {
-    uint32_t enabled = 0u;
-    if (fx_z63_item51_view_assist(port, &enabled))
-        return enabled == FX_Z63_VIEW_ASSIST_ON;
     if (!port ||
         !fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_VIEW_ASSIST))
         return 0;
-    /* Arm may run before the stock key is readable: follow the native key
-     * rather than serving N-Log tables over a custom Log curve. */
     uint32_t native = 0u;
-    return fx_z63_video_native_get(FX_Z63_VIEW_ASSIST_KEY, &native) == 1u &&
-           native == FX_Z63_VIEW_ASSIST_ON;
+    if (fx_z63_video_native_get(FX_Z63_VIEW_ASSIST_KEY, &native) == 1u)
+        return native == FX_Z63_VIEW_ASSIST_ON;
+    uint32_t enabled = 0u;
+    return fx_z63_item51_view_assist(port, &enabled) &&
+           enabled == FX_Z63_VIEW_ASSIST_ON;
+}
+
+static uint32_t view_assist_custom_type(const FxZ63PortState *port)
+{
+    uint32_t file = 0u, tone = 0u, type = 0u;
+    uint32_t tone_key = 0u;
+    if (!port || !view_assist_active(port) ||
+        fx_z63_video_native_get(FX_Z63_LOG_FILE_TYPE_KEY, &file) != 1u ||
+        (tone_key = fx_z63_log_tone_key(file)) == 0u ||
+        fx_z63_video_native_get(tone_key, &tone) != 1u ||
+        !fx_z63_item51_log_type(port, &type) ||
+        !fx_z63_log_custom_allowed(file, tone, type) ||
+        FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u)
+        return 0u;
+    return type;
 }
 
 uint64_t fx_z63_view_assist_matrix_table(void)
 {
-    FxZ63PortState *port = fx_z63_port_state();
-    uint32_t type = 0u;
-    if (!port || !view_assist_active(port) ||
-        !fx_z63_item51_log_type(port, &type) || type == FX_Z63_LOG_NLOG ||
-        type >= FX_Z63_LOG_COUNT ||
-        FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u)
+    uint32_t type = view_assist_custom_type(fx_z63_port_state());
+    if (!type)
         return 0u;
     return (uint64_t)(uintptr_t)&matrix_tables[4u * (type - 1u)];
 }
 
 uint64_t fx_z63_view_assist_curve_table(void)
 {
-    FxZ63PortState *port = fx_z63_port_state();
-    uint32_t type = 0u;
-    if (!port || !view_assist_active(port) ||
-        !fx_z63_item51_log_type(port, &type) || type == FX_Z63_LOG_NLOG ||
-        type >= FX_Z63_LOG_COUNT ||
-        FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u)
+    uint32_t type = view_assist_custom_type(fx_z63_port_state());
+    if (!type)
         return 0u;
     return (uint64_t)(uintptr_t)&curve_tables[4u * (type - 1u)];
 }
