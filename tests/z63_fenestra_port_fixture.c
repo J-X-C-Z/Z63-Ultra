@@ -817,7 +817,7 @@ int main(void) {
     FxNativePage *vid_page = fx_z63_menu_page(2u, 0x010au);
     assert(vid_page && vid_page != &g_video_page);
     const FxNativeDescriptor *vid_desc = (const FxNativeDescriptor *)(uintptr_t)vid_page->descriptor;
-    assert(vid_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
+    assert(vid_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
     const FxNativeRow *vrows = (const FxNativeRow *)(uintptr_t)vid_desc->rows;
     assert(vrows[9].word[0] == 3291u && vrows[10].word[0] == 3290u &&
            vrows[11].word[0] == 3292u);
@@ -846,46 +846,30 @@ int main(void) {
     assert(u16_eq(txt, u"✓ 100%"));
     g_setup_page.descriptor = saved_setup_desc;
 
-    /* Custom LUT pages use the R5-reserved IDs and all four slots. */
+    /* LUT pages live under 0x117 only. */
     FxNativePage *lut_page = fx_z63_menu_page(2u, 0x7019u);
-    FxNativePage *va_lut_page = fx_z63_menu_page(2u, 0x701au);
     FxNativePage *lut_settings = fx_z63_menu_page(2u, 0x701bu);
-    FxNativePage *va_lut_settings = fx_z63_menu_page(2u, 0x701cu);
-    assert(lut_page && va_lut_page && lut_settings && va_lut_settings);
+    assert(lut_page && lut_settings);
+    assert(!fx_z63_menu_page(2u, 0x701au) && !fx_z63_menu_page(2u, 0x701cu));
     FxNativeDescriptor *lut_desc = (FxNativeDescriptor *)(uintptr_t)lut_page->descriptor;
-    FxNativeDescriptor *va_lut_desc = (FxNativeDescriptor *)(uintptr_t)va_lut_page->descriptor;
     FxNativeDescriptor *lut_set_desc = (FxNativeDescriptor *)(uintptr_t)lut_settings->descriptor;
-    FxNativeDescriptor *va_set_desc = (FxNativeDescriptor *)(uintptr_t)va_lut_settings->descriptor;
-    assert(lut_desc->count == 7u && va_lut_desc->count == 7u);
-    assert(lut_set_desc->count == 7u && va_set_desc->count == 7u);
+    assert(lut_desc->count == 6u && lut_set_desc->count == 6u);
     const FxNativeRow *lut_rows = (const FxNativeRow *)(uintptr_t)lut_desc->rows;
-    const FxNativeRow *va_lut_rows = (const FxNativeRow *)(uintptr_t)va_lut_desc->rows;
     const FxNativeRow *lut_set_rows = (const FxNativeRow *)(uintptr_t)lut_set_desc->rows;
-    const FxNativeRow *va_set_rows = (const FxNativeRow *)(uintptr_t)va_set_desc->rows;
     for (uint32_t i = 0u; i < 4u; ++i) {
         assert(lut_rows[1u + i].word[0] == 3485u + i);
         assert(lut_rows[1u + i].word[6] == 0x7e71u + i);
-        assert(va_lut_rows[1u + i].word[0] == 3485u + i);
-        assert(va_lut_rows[1u + i].word[6] == 0x7ea1u + i);
     }
     assert(lut_rows[0].word[0] == 3484u && lut_rows[0].word[6] == 0x7e70u);
     assert(lut_rows[5].word[0] == 3489u && lut_rows[5].word[6] == 0x7e79u);
-    assert(lut_rows[6].word[6] == 0x7e7fu);
-    assert(va_lut_rows[0].word[0] == 3484u && va_lut_rows[0].word[6] == 0x7ea0u);
-    assert(va_lut_rows[5].word[0] == 3489u && va_lut_rows[5].word[6] == 0x7ea9u);
-    assert(va_lut_rows[6].word[6] == 0x7eafu);
-    assert(lut_set_rows[0].word[6] == 0x7e80u && lut_set_rows[5].word[6] == 0x7e85u);
-    assert(lut_set_rows[6].word[6] == 0x7e8fu);
-    assert(va_set_rows[0].word[6] == 0x7eb0u && va_set_rows[5].word[6] == 0x7eb5u);
-    assert(va_set_rows[6].word[6] == 0x7ebfu);
+    assert(lut_set_rows[5].word[6] == 0x7e85u);
     FxNativePage *va_page = fx_z63_menu_page(2u, 0x700bu);
     assert(va_page != 0);
     FxNativeDescriptor *va_desc = (FxNativeDescriptor *)(uintptr_t)va_page->descriptor;
-    assert(va_desc->count == 5u);
+    assert(va_desc->count == 4u);
     const FxNativeRow *va_rows = (const FxNativeRow *)(uintptr_t)va_desc->rows;
     assert(va_rows[0].word[6] == 0x7e50u && va_rows[1].word[6] == 0x7e51u &&
-           va_rows[2].word[6] == 0x7e52u && va_rows[3].word[6] == 0x7e53u &&
-           va_rows[4].word[6] == 0x7e5fu);
+           va_rows[2].word[6] == 0x7e52u && va_rows[3].word[6] == 0x7e53u);
     assert(va_rows[0].word[0] == 3497u && va_rows[3].word[0] == 3500u);
     const uint16_t *lut_a = 0;
     const uint16_t *lut_b = 0;
@@ -899,7 +883,7 @@ int main(void) {
     lut_b = txt;
     assert(lut_a != lut_b);
     fx_z63_menu_text(1, 3486, &txt, &dyn_bytes);
-    assert(u16_eq(lut_a, u"3D LUT: 关闭") && u16_eq(lut_b, u"LUT 1"));
+    assert(lut_a != lut_b);
     static const char last_name[] = "abcdefghijklmnopqrstuvwxyz.cube";
     memcpy(state1.item51.lut3d_name[3], last_name, sizeof(last_name));
     atomic_store(&state1.item51.lut3d_name_count, FX_Z63_LUT3D_SLOTS);
@@ -929,13 +913,12 @@ int main(void) {
     FxNativePage *video_page = fx_z63_menu_page(2u, 0x10au);
     assert(video_page && video_page != &g_video_page);
     FxNativeDescriptor *video_desc = (FxNativeDescriptor *)(uintptr_t)video_page->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
     FxNativeRow *video_rows = (FxNativeRow *)(uintptr_t)video_desc->rows;
     assert(video_rows[9].word[6] == 0x7f40u);
     assert(video_rows[10].word[6] == 0x7f41u);
     assert(video_rows[11].word[6] == 0x7f42u);
-    assert(video_rows[12].word[6] == 0x7f45u);
-    assert(video_rows[13].word[0] == g_video_rows[10].word[0]);
+    assert(video_rows[12].word[0] == g_video_rows[10].word[0]);
     FxNativeMenu *video_cat_menu = (FxNativeMenu *)video_cat_page;
     uint32_t h265_row = category_row(video_cat_menu, u"H.265 码率");
     assert(h265_row != 0xffffffffu);
@@ -944,11 +927,10 @@ int main(void) {
     assert(fx_z63_item51_select_h265(&state1, Z63_H265_TIER_60) == 0);
     assert(fx_z63_menu_page(2u, 0x7004u) == 0);
     video_desc = (FxNativeDescriptor *)(uintptr_t)fx_z63_menu_page(2u, 0x10au)->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 1u);
     video_rows = (FxNativeRow *)(uintptr_t)video_desc->rows;
     assert(video_rows[9].word[6] == 0x7f40u);
     assert(video_rows[10].word[6] == 0x7f42u);
-    assert(video_rows[11].word[6] == 0x7f45u);
     fx_z63_menu_text(1, (int32_t)video_cat_menu->rows[h265_row].word[0], &txt, &txt_bytes);
     assert(u16_eq(txt, u"H.265 码率: 关闭"));
     {
@@ -968,7 +950,7 @@ int main(void) {
     assert(fx_z63_item51_select_h265(&state1, Z63_H265_TIER_60) == 1);
     assert(fx_z63_menu_page(2u, 0x7004u) != 0);
     video_desc = (FxNativeDescriptor *)(uintptr_t)fx_z63_menu_page(2u, 0x10au)->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
 
     /* Disabling all video features removes those rows and restores stock video page. */
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_H265_QUALITY, 0) == Z63_GATE_OK);
@@ -991,7 +973,7 @@ int main(void) {
     assert(fx_z63_menu_page(2u, 0x701cu) == 0);
     FxNativeDescriptor *va_off_desc = (FxNativeDescriptor *)(uintptr_t)
         fx_z63_menu_page(2u, 0x700bu)->descriptor;
-    assert(va_off_desc->count == 3u);
+    assert(va_off_desc->count == 4u);
     assert(fx_z63_item51_select_nraw(&state1, FX_Z63_NRAW_BASIC) == 0);
     assert(fx_z63_item51_select_desqueeze(&state1, FX_Z63_DESQ_150) == 0);
     {

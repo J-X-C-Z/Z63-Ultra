@@ -788,15 +788,18 @@ int fx_z63_lut3d_apply_route(FxZ63PortState *port, uint32_t route)
     uint32_t previous = lut3d_mode(port);
     if (!fx_z63_item51_select_lut3d_route(port, route))
         return -1;
-    if (lut3d_sync_native(port, route) != 0) {
+    int custom = fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_LUT3D);
+    if (lut3d_sync_native(port, route) != 0 ||
+        (custom && fx_z63_lut3d_active() && lut3d_record_refresh(port) != 0)) {
         (void)fx_z63_item51_select_lut3d_route(port, previous);
         (void)lut3d_sync_native(port, previous);
+        fx_z63_view_assist_lut_invalidate();
         return -1;
     }
     fx_z63_view_assist_lut_invalidate();
-    int rc = fx_z63_lut3d_active() ? lut3d_record_refresh(port) : 0;
-    (void)fx_z63_lut3d_config_save(port);
-    return rc;
+    if (custom)
+        (void)fx_z63_lut3d_config_save(port);
+    return 0;
 }
 
 int fx_z63_lut3d_apply_kind(FxZ63PortState *port, uint32_t kind)
