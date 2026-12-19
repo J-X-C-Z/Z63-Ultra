@@ -2373,6 +2373,26 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             {u"✓ 仅烧录", u"仅烧录"},
             {u"✓ 监看+烧录", u"监看+烧录"},
         };
+        /* A failed load keeps its row selected and names the cause here so a
+         * real-camera test shows where the chain broke instead of "Off". */
+        static const uint16_t lut_err_io[2][16] = {
+            {u"! 读不到文件: "}, {u"! 讀不到檔案: "},
+        };
+        static const uint16_t lut_err_format[2][16] = {
+            {u"! 格式错: "}, {u"! 格式錯: "},
+        };
+        static const uint16_t lut_err_install[2][16] = {
+            {u"! 安装失败: "}, {u"! 安裝失敗: "},
+        };
+        static const uint16_t lut_err_save[2][16] = {
+            {u"! 保存失败: "}, {u"! 儲存失敗: "},
+        };
+        static const uint16_t lut_err_range[2][16] = {
+            {u"! 数值越界: "}, {u"! 數值越界: "},
+        };
+        static const uint16_t lut_err_limit[2][24] = {
+            {u"! 文件过大: "}, {u"! 檔案過大: "},
+        };
         static const uint32_t lut_strength_values[4] = {
             FX_Z63_LUT3D_STRENGTH_100, FX_Z63_LUT3D_STRENGTH_75,
             FX_Z63_LUT3D_STRENGTH_50, FX_Z63_LUT3D_STRENGTH_25,
@@ -2381,8 +2401,27 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         if (id == LUT_ROW_TEXT) {
             uint16_t *row = lut_dyn[0];
             uint32_t pos = 0u;
-            for (uint32_t i = 0u; i < 8u && pos < 70u; i++)
-                row[pos++] = lut_row_prefix[i];
+            int lerr = fx_z63_lut3d_error();
+            const uint16_t *err_prefix = NULL;
+            if (lerr == FX_Z63_LUT3D_ERR_IO)
+                err_prefix = lut_err_io[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_FORMAT)
+                err_prefix = lut_err_format[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_INSTALL)
+                err_prefix = lut_err_install[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_SAVE)
+                err_prefix = lut_err_save[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_RANGE)
+                err_prefix = lut_err_range[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_LIMIT)
+                err_prefix = lut_err_limit[li];
+            if (err_prefix) {
+                for (uint32_t i = 0u; err_prefix[i] && pos < 70u; i++)
+                    row[pos++] = err_prefix[i];
+            } else {
+                for (uint32_t i = 0u; i < 8u && pos < 70u; i++)
+                    row[pos++] = lut_row_prefix[i];
+            }
             uint32_t fcount = fx_z63_lut3d_file_count(state->owner);
             uint32_t fidx = fx_z63_lut3d_file_selected(state->owner);
             uint32_t slot = lut_current(state);
