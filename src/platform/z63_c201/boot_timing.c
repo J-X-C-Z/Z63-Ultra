@@ -1,4 +1,5 @@
 #include "boot_timing.h"
+#include "save_diag.h"
 #include "../../card_boot_native.h"
 
 extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);

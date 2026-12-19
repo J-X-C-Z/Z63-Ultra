@@ -2,6 +2,7 @@
 #include "port.h"
 #include "../../card_boot_native.h"
 #include "fenestra_memory.h"
+#include "save_diag.h"
 
 /* Stock C2.01 OS file service primitives, already hash-pinned by the Port
  * build (JOURNAL_CALLS) and resolved through the same defsym stubs. */
