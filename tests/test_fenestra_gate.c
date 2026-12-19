@@ -460,7 +460,8 @@ static void test_catalog(void)
     static const char *const visible_ids[] = {
         "h265_quality", "ai_model_switch", "nraw_tier", "prores_ctrl",
         "zh_font", "raw_precapture", "item51.nlog_nr", "item51.log_type",
-        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools", "nraw_opengate"
+        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools", "item51.custom_lut",
+        "black_level"
     };
     for (size_t k = 0u; k < sizeof(visible_ids) / sizeof(visible_ids[0]); ++k) {
         int found = 0;
@@ -472,10 +473,9 @@ static void test_catalog(void)
         }
         assert(found);
     }
-    assert(catalog_mask(0) == UINT32_C(0x6dec4e0));
-    assert(catalog_mask(1) == UINT32_C(0x1213b1f));
-    assert(catalog[count - 1u].id_code == Z63_FEATURE_NRAW_OPENGATE);
-    assert(catalog[count - 1u].flags == Z63_EXT_FLAG_DEFAULT_OFF);
+    assert(catalog_mask(0) == UINT32_C(0x0cdec4e0));
+    assert(catalog_mask(1) == UINT32_C(0x33213b1f));
+    assert((catalog[25].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
