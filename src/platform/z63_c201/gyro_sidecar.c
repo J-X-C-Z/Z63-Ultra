@@ -337,7 +337,7 @@ void fx_z63_gyro_tick(FxZ63PortState *port)
             header[pos] = '\0';
             atomic_store_explicit(&gyro->rows, 0u, memory_order_release);
             atomic_store_explicit(&gyro->last_result, 0u, memory_order_release);
-            int32_t fd = fx_z63_journal_native_open(path, 0x301u, 0u);
+            int32_t fd = fx_z63_journal_native_open(path, 0x301u, FX_Z63_WRITE_ATTR);
             if (fd < 0) {
                 atomic_store_explicit(&gyro->last_result, (uint32_t)fd, memory_order_release);
                 return;

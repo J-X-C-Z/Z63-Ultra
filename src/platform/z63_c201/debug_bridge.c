@@ -786,7 +786,7 @@ static int native_write_begin(void *ctx, const char *rel, uint64_t total) {
     if (debug_fs_write_fd >= 0) return 1;
     char path[FX_Z63_DEBUG_FS_PATH_MAX + 16u];
     if (!native_cards_path(rel, path, sizeof(path))) return 1;
-    const int32_t fd = fx_z63_journal_native_open(path, DEBUG_FS_OPEN_WRITE, 0u);
+    const int32_t fd = fx_z63_journal_native_open(path, DEBUG_FS_OPEN_WRITE, FX_Z63_WRITE_ATTR);
     if (fd < 0) return 1;
     debug_fs_write_fd = fd;
     return 0;
@@ -934,7 +934,7 @@ static int native_audit_append(void *ctx, const char *line, uint32_t length) {
     }
     memcpy(debug_fs_audit_buf + have, line, length);
     have += length;
-    fd = fx_z63_journal_native_open(audit_path, DEBUG_FS_OPEN_WRITE, 0u);
+    fd = fx_z63_journal_native_open(audit_path, DEBUG_FS_OPEN_WRITE, FX_Z63_WRITE_ATTR);
     if (fd < 0) return -1;
     uint32_t written = 0u;
     const uint32_t rc = fx_z63_journal_native_write(
@@ -1335,7 +1335,7 @@ static uint32_t probe_diag_dump(void *context, uint32_t flags, FxZ63DebugDiagInf
         return FX_Z63_DEBUG_NOT_READY;
     char text[1024];
     const uint32_t len = diag_build(state, text, sizeof(text));
-    int32_t fd = fx_z63_journal_native_open(DEBUG_DIAG_PATH, DEBUG_FS_OPEN_WRITE, 0u);
+    int32_t fd = fx_z63_journal_native_open(DEBUG_DIAG_PATH, DEBUG_FS_OPEN_WRITE, FX_Z63_WRITE_ATTR);
     if (fd < 0) return FX_Z63_DEBUG_NOT_READY;
     uint32_t written = 0u;
     uint32_t rc = fx_z63_journal_native_write(fd, text, len, &written, 0);
@@ -1374,7 +1374,7 @@ static uint32_t probe_flag_clear(void *context, uint32_t flags, FxZ63DebugFlagRe
     (void)fx_card_boot_read_native(0, fd, buf, sizeof(buf), &got);
     (void)fx_card_boot_close(0, fd);
     if (flags & FX_Z63_DEBUG_FLAG_CLEAR_BACKUP) {
-        int32_t bak = fx_z63_journal_native_open(DEBUG_FLAG_BAK_PATH, DEBUG_FS_OPEN_WRITE, 0u);
+        int32_t bak = fx_z63_journal_native_open(DEBUG_FLAG_BAK_PATH, DEBUG_FS_OPEN_WRITE, FX_Z63_WRITE_ATTR);
         if (bak < 0) return FX_Z63_DEBUG_NOT_READY;
         uint32_t written = 0u;
         uint32_t wrc = fx_z63_journal_native_write(bak, buf, got, &written, 0);

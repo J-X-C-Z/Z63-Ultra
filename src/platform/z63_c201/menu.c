@@ -2816,6 +2816,17 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             }
             case MASTER_STATUS_TEXT: {
                 const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;
+                if (!atomic_load_explicit(&state->owner->fenestra_booted, memory_order_acquire)) {
+                    const FxZ63SaveDiag *save = fx_z63_fenestra_gate_save_diag();
+                    uint32_t pos = append_u16(state->status_buf, 64u, 0u, u"booted=");
+                    pos = append_u32(state->status_buf, 64u, pos, 0u);
+                    pos = append_u16(state->status_buf, 64u, pos, u" init=");
+                    pos = append_hex32(state->status_buf, 64u, pos, (uint32_t)ad->init_result);
+                    pos = append_u16(state->status_buf, 64u, pos, u" write=");
+                    (void)append_hex32(state->status_buf, 64u, pos, save ? save->rc : 0u);
+                    *text = state->status_buf;
+                    break;
+                }
                 if (ad->gate.last_result == Z63_GATE_ERR_STORE) {
                     const FxZ63SaveDiag *save = fx_z63_fenestra_gate_save_diag();
                     uint32_t pos = append_u16(state->status_buf, 64u, 0u,

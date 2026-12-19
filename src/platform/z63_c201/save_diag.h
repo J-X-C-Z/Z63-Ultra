@@ -12,6 +12,8 @@ extern uint32_t fx_z63_journal_native_remove(const char *);
 extern uint32_t fx_z63_pixel_card_rename(const char *, const char *);
 #endif
 
+#define FX_Z63_WRITE_ATTR 0x20u
+
 typedef struct {
     uint32_t step;
     uint32_t rc;
@@ -52,7 +54,7 @@ static inline int fx_z63_cfg_store(const char *path, const void *data, uint32_t 
     /* A leftover temp means an earlier save died between create and rename. */
     (void)fx_z63_journal_native_remove(temp);
     diag->step = 2u;
-    int32_t fd = fx_z63_journal_native_open(temp, 0x302u, 0u);
+    int32_t fd = fx_z63_journal_native_open(temp, 0x302u, FX_Z63_WRITE_ATTR);
     if (fd < 0) {
         diag->rc = (uint32_t)fd;
         return -1;
@@ -133,7 +135,7 @@ static inline int fx_z63_cfg_store(const char *path, const void *data, uint32_t 
     diag->rc = 0u;
     diag->bytes = 0u;
     diag->step = 2u;
-    int32_t fd = fx_z63_journal_native_open(path, 0x301u, 0u);
+    int32_t fd = fx_z63_journal_native_open(path, 0x301u, FX_Z63_WRITE_ATTR);
     if (fd < 0) {
         diag->rc = (uint32_t)fd;
         return -1;

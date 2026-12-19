@@ -2,6 +2,7 @@
 #include "../src/platform/z63_c201/item51_runtime.h"
 #include "../src/platform/z63_c201/nlog_nr_runtime.h"
 #include "../src/platform/z63_c201/view_assist_runtime.h"
+#include "../src/platform/z63_c201/save_diag.h"
 #include "h265_log3g10.h"
 #include "fenestra.h"
 #include "fenestra_text.h"
@@ -121,7 +122,7 @@ int fx_card_port_card_mounted(void) { return 1; }
 int32_t fx_z63_journal_native_open(const char *path, uint32_t flags,
                                    uint32_t attributes)
 {
-    if (!path || (flags != 0x101u && flags != 0x301u) || attributes != 0u ||
+    if (!path || (flags != 0x101u && flags != 0x301u) || attributes != FX_Z63_WRITE_ATTR ||
         strcmp(path, FX_Z63_LUT3D_CFG_PATH) != 0)
         return -1;
     g_cfg_open_flags = flags;
