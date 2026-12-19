@@ -446,6 +446,10 @@ static int view_assist_active(const FxZ63PortState *port)
         !fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_VIEW_ASSIST) ||
         !atomic_load_explicit(&port->item51.view_assist_selected, memory_order_acquire))
         return 0;
+    /* View Assist/LUT is a video live-view path. Never leak it into the
+     * photo preview or playback contexts that share the native tables. */
+    if (fx_z63_photo_log_context_is_photo())
+        return 0;
     /* The stock key is the single source of truth; the mirror is only a cache. */
     uint32_t native = 0u;
     return fx_z63_video_native_get(FX_Z63_VIEW_ASSIST_KEY, &native) == 1u &&
