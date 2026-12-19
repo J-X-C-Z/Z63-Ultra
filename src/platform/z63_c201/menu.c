@@ -138,7 +138,7 @@ _Static_assert(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT == CAT
 #define FEATURE_HELP_TEXT_BASE LUT_TEXT_END
 #define FEATURE_HELP_TEXT_END (FEATURE_HELP_TEXT_BASE + 32u)
 #define MAIN_HELP_TEXT_BASE FEATURE_HELP_TEXT_END
-#define MAIN_HELP_TEXT_END (MAIN_HELP_TEXT_BASE + 10u)
+#define MAIN_HELP_TEXT_END (MAIN_HELP_TEXT_BASE + 8u)
 #define LUT_PREV_TEXT MAIN_HELP_TEXT_END
 #define LUT_NEXT_TEXT (MAIN_HELP_TEXT_END + 1u)
 _Static_assert(LUT_NEXT_TEXT + 1u <= TEXT_BANK_END,
@@ -1530,21 +1530,18 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     const FxNativeEntry main_entries[] = {
         {MASTER_SWITCH_TEXT, 0x7ff1u, 0u, 0u, (uintptr_t)toggle_master, FENESTRA_PAGE},
         {THERMAL_SWITCH_TEXT, 0x7ff9u, 0u, 0u, (uintptr_t)cycle_thermal_policy, FENESTRA_PAGE},
-        {ONE_CLICK_TEXT, 0x7ffau, 0u, 0u, (uintptr_t)one_click_all, FENESTRA_PAGE},
         {CAT_PHOTO_TEXT, 0x7ff3u, 1u, 0u, (uintptr_t)handled, PHOTO_CATEGORY_PAGE},
         {CAT_VIDEO_TEXT, 0x7ff4u, 1u, 0u, (uintptr_t)handled, VIDEO_CATEGORY_PAGE},
         {CAT_FOCUS_TEXT, 0x7ff5u, 1u, 0u, (uintptr_t)handled, FOCUS_CATEGORY_PAGE},
         {CAT_SYSTEM_TEXT, 0x7ff6u, 1u, 0u, (uintptr_t)handled, SYSTEM_CATEGORY_PAGE},
         {MASTER_STATUS_TEXT, 0x7ff2u, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
-        {THANKS_TEXT, 0x7ffbu, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
         {RESTORE_FACTORY_TEXT, 0x7ff7u, 0u, 0u, (uintptr_t)restore_factory, FENESTRA_PAGE},
     };
-    const uint32_t main_help[10] = {
+    const uint32_t main_help[8] = {
         MAIN_HELP_TEXT_BASE, MAIN_HELP_TEXT_BASE + 1u,
         MAIN_HELP_TEXT_BASE + 2u, MAIN_HELP_TEXT_BASE + 3u,
         MAIN_HELP_TEXT_BASE + 4u, MAIN_HELP_TEXT_BASE + 5u,
         MAIN_HELP_TEXT_BASE + 6u, MAIN_HELP_TEXT_BASE + 7u,
-        MAIN_HELP_TEXT_BASE + 8u, MAIN_HELP_TEXT_BASE + 9u,
     };
     if (fx_native_menu_build(&state->menu, &main_profile, FENESTRA_PAGE, FENESTRA_TEXT,
                              main_entries, (uint32_t)(sizeof(main_entries) / sizeof(*main_entries)), callbacks) != FX_OK ||
@@ -1553,7 +1550,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         fx_card_boot_release(0, state);
         return;
     }
-    for (uint32_t i = 0u; i < 10u; ++i)
+    for (uint32_t i = 0u; i < 8u; ++i)
         state->menu.rows[i].word[1] = main_help[i];
     if (!build_category_menu(state, &state->photo_menu, PHOTO_CATEGORY_PAGE,
                              CAT_PHOTO_TITLE_TEXT, Z63_CATEGORY_PHOTO, callbacks) ||
@@ -2641,7 +2638,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             };
             uint32_t hid = (uint32_t)id - (uint32_t)FEATURE_HELP_TEXT_BASE;
             *text = hid < 32u ? ext_feature_help(hid, li)
-                : hid - 32u < 10u ? main_help[hid - 32u][li] : u"";
+                : hid - 32u < 8u ? main_help[hid - 32u][li] : u"";
         } else if (id >= (int32_t)CAT_ROW_TEXT_BASE && id < (int32_t)CAT_ROW_TEXT_END) {
             uint32_t slot_idx = (uint32_t)id - CAT_ROW_TEXT_BASE;
             const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;
