@@ -59,8 +59,8 @@ static FxResult start_inventory(FxZ63PortState *state,FxModuleInventory *invento
     if(!state->workers)return FX_BUDGET;
     memset(state->workers,0,bytes);
     FxResult r=fx_z63_startup_arm(state);
-    if (r == FX_OK && fx_z63_port_can_start_workers()) {
-        /* Keep the protection latched through shutdown after a module can run. */
+    if (fx_z63_port_can_start_workers()) {
+        /* Admit the first worker before run() checks module admission. */
         atomic_store_explicit(&state->nvm_guard_latched, 1u, memory_order_release);
     }
     uint32_t started=0u;
