@@ -227,6 +227,25 @@ WINDOWS = (
     ("stock.widget_clear", 0x40405598, 0x40, "2b82161f5f2865d3b0d3b8ff2ba3c2a5f1748dcba477974fe8b31f02e66784bd"),
     ("stock.widget_set", 0x40409F44, 0x40, "bc5e535fb004f41787ca8bd33fb9288aac589a5f5f892e687937aec5245dd675"),
     ("stock.text_store", 0x404066C8, 0x40, "f8c2e42bacfe24ba90963b0440b389564504cc433cecfed5c930151b1bd21fc3"),
+    # Nikon Z6III C2.01 SDR HEIF route + encode-chain call sites (236bbd87...).
+    ("sdr.descriptor", 0x410402B0, 0x1A0, "f56f4aaa9223cd9c6c79ae4552f78c0ff56401e0af517055b30e758aef31b4a9"),
+    ("sdr.capacity", 0x4103F5D8, 0x1C0, "4bfeb936829f55d649319b9ebbcd77d8225a96e1007086af33256f733cc93964"),
+    ("sdr.admission", 0x41051880, 0x80, "a60b25dbf213ab91b3be034a98702f48d8f728bc29b9e87956fdb03a33cf7462"),
+    ("sdr.ctx_copy", 0x41051C40, 0xA0, "16f425dc6470f9f722ba6573c3f78197936506c00e133063f4cbec25166ae7f8"),
+    ("sdr.dcf_type", 0x40E818A0, 0x278, "bf32715ccb8c80944fbb2f31d9a1466a5fb39793f30ba6534d6c4367b51f1293"),
+    ("sdr.naming", 0x408BC518, 0xA8, "c697e103e56fad5d0c38c279657a0ad894ddd9b56b3368662479e16a84dd0322"),
+    ("sdr.hif_suffix", 0x442763D0, 0x4, "cf50e24458b55004191b248141274e3b7c4c392b5d2e5d153e1d7d235028fe57"),
+    ("sdr.dispatch", 0x40E91E44, 0xA0, "3a80a1edca42d3155ea5e72a285e33db7ac3ca961800da8c65ac30eb4de16641"),
+    ("sdr.job_entry", 0x40E940D8, 0x168, "3b5c92742184b88ecf2eda2be5df131ec93aa36fc7064c0ed894ddf48375f2c8"),
+    ("sdr.job_dispatch", 0x40E5FAE4, 0x100, "926a1843580327ec1d1a547ac10c9ef665e0f58a24695b9d505b7a84775c23f9"),
+    ("sdr.worker_loop", 0x40C9662C, 0x2C4, "a9f1349fe379427377a63162ffb7fdd48c0cf490b47a5258f43fdbd1ebc59f8c"),
+    ("sdr.encoder_step", 0x40C96DAC, 0x1C0, "d3193dda7ab0268fcd3f98dfc947030c3219c64ea1b1ca2e5d308d8a9d0704c5"),
+    ("sdr.submit_dispatch", 0x40C41C40, 0x60, "c9363d69c16469c1ad4a7818722ae75daf21bc1c316a83bcc9e5916e76d3805b"),
+    ("sdr.submit", 0x40C537D0, 0x220, "67d33c18f2f4ead4676e08a66897cbdcd1a6e85ade1235bb68d635ff957602f6"),
+    ("sdr.stream_copy", 0x40C964D4, 0x158, "48a29a86d9985b8fa68ffc83d0e414c3f6c5a6ea225f098385c9b6669e4ea1e0"),
+    ("sdr.copy_wrapper", 0x40E5FEF0, 0x40, "c15cf1138039d3a51659405ddc76cee23cbdc4a98d72ed3d63286d7a0dfbaef5"),
+    ("sdr.bmff_init", 0x40CCF56C, 0x6C, "03085b635979cdd4608368798009299bdc2fb5016e25c6af9920525d12b3d1a8"),
+    ("sdr.bmff_add", 0x40CCF5D8, 0xA0, "76f8bb7ce56cfe9346e082496301d8bc43c127df950d469c0d1245e95de767b9"),
 )
 
 # (name, site address, original instruction word, branch target, link)
