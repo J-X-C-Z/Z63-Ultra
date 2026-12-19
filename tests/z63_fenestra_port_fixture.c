@@ -15,6 +15,8 @@
 #include "z63_feature_catalog.h"
 #include "nlog_nr_runtime.h"
 #include "view_assist_runtime.h"
+#include "ai_menu.h"
+#include "af_overlay.h"
 #include "af_overlay_menu.h"
 #include "photo_menu.h"
 #include "card_boot_native.h"
@@ -81,6 +83,13 @@ static uintptr_t g_monitor_events[FX_Z63_MONITOR_STOCK_ROWS];
 static FxNativeEvent g_monitor_nav[FX_Z63_MENU_HANDLER_EVENTS];
 static FxNativeEvent g_monitor_row29[23];
 static uintptr_t g_monitor_callbacks[5] = {1u, 1u, 1u, 1u, 1u};
+static FxNativePage g_af_stock_page;
+static FxNativeDescriptor g_af_stock_desc;
+static uint8_t g_af_stock_header[272];
+static FxNativeRow g_af_stock_rows[7];
+static uintptr_t g_af_stock_events[7];
+static FxNativeEvent g_af_stock_template[15];
+static uintptr_t g_af_stock_callbacks[6] = {1u, 1u, 1u, 1u, 1u, 1u};
 static uint8_t g_stock_fonts[3285];
 static uint8_t g_stock_attr_lang1[3285];
 static uintptr_t g_stock_attrs[29];
@@ -331,6 +340,7 @@ FxNativePage *fx_z63_page_original(uint32_t g, uint32_t id) {
     (void)g;
     if ((id & 0xffffu) == 0x010au) return &g_video_page;
     if ((id & 0xffffu) == 0x0193u) return &g_monitor_page;
+    if ((id & 0xffffu) == 0x0092u) return &g_af_stock_page;
     return &g_setup_page;
 }
 void fx_z63_text_original(int32_t l, int32_t id, const uint16_t **t, uint32_t *b) { (void)l; (void)id; static const uint16_t s[] = u"stock"; *t = s; *b = 10u; }
@@ -439,6 +449,51 @@ static void init_stock_menu_fixture(void) {
     memset(g_video_rows, 0, sizeof(g_video_rows));
     memset(g_video_events, 0, sizeof(g_video_events));
     memset(g_video_nav, 0, sizeof(g_video_nav));
+    memset(&g_af_stock_page, 0, sizeof(g_af_stock_page));
+    memset(&g_af_stock_desc, 0, sizeof(g_af_stock_desc));
+    memset(g_af_stock_header, 0, sizeof(g_af_stock_header));
+    memset(g_af_stock_rows, 0, sizeof(g_af_stock_rows));
+    memset(g_af_stock_events, 0, sizeof(g_af_stock_events));
+    memset(g_af_stock_template, 0, sizeof(g_af_stock_template));
+    {
+        static const uint32_t af_texts[7] = {
+            0x704u, 0x705u, 0x706u, 0x884u, 0x707u, 0x885u, 0x708u,
+        };
+        static const uint32_t af_ids[7] = {
+            0x2d7fu, 0x2d80u, 0x2d81u, 0x2e75u, 0x2d82u, 0x2e76u, 0x2d83u,
+        };
+        static const uint32_t af_events[15] = {
+            0x2abu, 0x2acu, 0x2b0u, 0x2b1u, 0x2b2u,
+            0x2b3u, 0x2b8u, 0x2cau, 0x2cbu, 0x2ccu,
+            0x2cdu, 0x2dbu, 0x2aeu, 0x338u, 0x3f2u,
+        };
+        for (uint32_t i = 0u; i < 7u; ++i) {
+            g_af_stock_rows[i].word[0] = af_texts[i];
+            g_af_stock_rows[i].word[2] = 65535u;
+            g_af_stock_rows[i].word[4] = UINT32_C(0x101001);
+            g_af_stock_rows[i].word[6] = af_ids[i];
+            g_af_stock_events[i] = (uintptr_t)g_af_stock_template;
+        }
+        for (uint32_t i = 0u; i < 15u; ++i)
+            g_af_stock_template[i].event = af_events[i];
+        g_af_stock_template[5].callback = UINT64_C(0x4061dc30);
+        g_af_stock_template[5].next = UINT64_C(0x713);
+        g_af_stock_template[6].callback = UINT64_C(0x4061dc30);
+        g_af_stock_template[6].next = UINT64_C(0x713);
+        g_af_stock_template[9].condition = UINT64_C(0x403c2d0c);
+        g_af_stock_template[9].next = UINT64_C(0x712);
+        g_af_stock_template[11].callback = UINT64_C(0x4061dc30);
+        g_af_stock_template[11].next = UINT64_C(0x713);
+        g_af_stock_template[14].next = UINT64_C(0x712);
+        g_af_stock_desc.flags = UINT32_C(0x80001000);
+        g_af_stock_desc.header = (uintptr_t)g_af_stock_header;
+        g_af_stock_desc.rows = (uintptr_t)g_af_stock_rows;
+        g_af_stock_desc.events = (uintptr_t)g_af_stock_events;
+        g_af_stock_desc.count = 7u;
+        g_af_stock_page.identity = UINT32_C(0x920002);
+        g_af_stock_page.descriptor = (uintptr_t)&g_af_stock_desc;
+        g_af_stock_page.callbacks = (uintptr_t)g_af_stock_callbacks;
+    }
     g_row_state_calls = g_row_state_last = 0u;
     g_row_value_calls = 0u;
     g_offset_calls = g_offset_group = g_offset_value = 0u;
@@ -560,6 +615,15 @@ static void reset_gate_faults(void) {
 
 static uint32_t (*row_select_cb(FxNativeMenu *menu, uint32_t row))(void *) {
     return (uint32_t (*)(void *))(uintptr_t)menu->handlers[row][0].callback;
+}
+
+static uint32_t (*select_cb_event(FxNativeMenu *menu, uint32_t row,
+                                  uint32_t event))(void *) {
+    for (uint32_t i = 0u; i < FX_NATIVE_EVENTS; ++i) {
+        if (((uint32_t)menu->handlers[row][i].event & 0xffffu) == event)
+            return (uint32_t (*)(void *))(uintptr_t)menu->handlers[row][i].callback;
+    }
+    return 0;
 }
 
 static const FxNamedBinding *find_binding(const FxPlatform *platform, const char *name) {
@@ -719,6 +783,87 @@ int main(void) {
     assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"WAV 快门声") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"调试桥") != 0xffffffffu);
+    /* AF subject overlay stays hidden: never armed, category row hidden, and
+       native page 0x92 carries only the AI model row until explicitly allowed. */
+    assert(fx_z63_af_overlay_allowed(&state1) == 0);
+    assert(fx_z63_fenestra_feature_allowed(&state1, "af_subject_overlay") == 0);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_AF_SUBJECT_OVERLAY, 1) ==
+           Z63_GATE_ERR_GATED);
+    assert(fx_z63_menu_page(2u, FX_Z63_AF_OVERLAY_PAGE) == 0);
+    {
+        FxNativePage *af_hidden = fx_z63_menu_page(2u, 0x92u);
+        assert(af_hidden != 0 && af_hidden != &g_af_stock_page);
+        const FxNativeDescriptor *ad =
+            (const FxNativeDescriptor *)(uintptr_t)af_hidden->descriptor;
+        assert(ad && ad->count == 8u);
+        const FxNativeRow *ar = (const FxNativeRow *)(uintptr_t)ad->rows;
+        assert(ar[7].word[6] == FX_Z63_AI_ROW_ID);
+        for (uint32_t r = 0u; r < 8u; ++r)
+            assert(ar[r].word[6] != FX_Z63_AF_OVERLAY_ROW_ID);
+    }
+    atomic_store_explicit(&state1.fenestra_gate_enforced, 0u, memory_order_release);
+    assert(fx_z63_af_overlay_allowed(&state1) == 1);
+    {
+        FxNativePage *both = fx_z63_menu_page(2u, 0x92u);
+        assert(both != 0);
+        const FxNativeDescriptor *bd =
+            (const FxNativeDescriptor *)(uintptr_t)both->descriptor;
+        assert(bd && bd->count == 9u);
+        const FxNativeRow *br = (const FxNativeRow *)(uintptr_t)bd->rows;
+        for (uint32_t r = 0u; r < 7u; ++r)
+            assert(br[r].word[6] == g_af_stock_rows[r].word[6]);
+        assert(br[7].word[6] == FX_Z63_AI_ROW_ID);
+        assert(br[8].word[6] == FX_Z63_AF_OVERLAY_ROW_ID);
+        assert(br[8].word[0] == FX_Z63_AF_OVERLAY_TEXT_BASE);
+        assert(br[8].word[5] == 0xffffu);
+        assert((br[8].word[4] & UINT32_C(0x225d)) == UINT32_C(0x40));
+
+        FxNativePage *af_option = fx_z63_menu_page(2u, FX_Z63_AF_OVERLAY_PAGE);
+        assert(af_option && (af_option->identity >> 16) == FX_Z63_AF_OVERLAY_PAGE);
+        const FxNativeDescriptor *od =
+            (const FxNativeDescriptor *)(uintptr_t)af_option->descriptor;
+        assert(od && od->count == 3u);
+        FxNativeMenu *om = (FxNativeMenu *)(uintptr_t)af_option;
+        uint32_t (*on_cb)(void *) = select_cb_event(om, 1u, 0x2b3u);
+        uint32_t (*off_cb)(void *) = select_cb_event(om, 0u, 0x2b3u);
+        assert(on_cb && off_cb);
+        fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
+        assert(u16_eq(txt, u"单点 AF 主体叠加: 关闭"));
+        assert(on_cb(0) == 1u);
+        assert(fx_z63_item51_af_overlay(&state1) == 1u);
+        fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
+        assert(u16_eq(txt, u"单点 AF 主体叠加: 开启"));
+        fx_z63_menu_text(9, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
+        assert(u16_eq(txt, u"單點 AF 主體疊加: 開啟"));
+        assert(off_cb(0) == 1u);
+        assert(fx_z63_item51_af_overlay(&state1) == 0u);
+        fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
+        assert(u16_eq(txt, u"单点 AF 主体叠加: 关闭"));
+
+        assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_AI_MODEL_SWITCH, 0) ==
+               Z63_GATE_OK);
+        FxNativePage *only_af = fx_z63_menu_page(2u, 0x92u);
+        assert(only_af != 0 && only_af != &g_af_stock_page);
+        const FxNativeDescriptor *fd =
+            (const FxNativeDescriptor *)(uintptr_t)only_af->descriptor;
+        assert(fd && fd->count == 8u && fd != &g_af_stock_desc);
+        const FxNativeRow *fr = (const FxNativeRow *)(uintptr_t)fd->rows;
+        assert(fr[7].word[6] == FX_Z63_AF_OVERLAY_ROW_ID);
+        assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_AI_MODEL_SWITCH, 1) ==
+               Z63_GATE_OK);
+    }
+    atomic_store_explicit(&state1.fenestra_gate_enforced, 1u, memory_order_release);
+    assert(fx_z63_af_overlay_allowed(&state1) == 0);
+    assert(fx_z63_menu_page(2u, FX_Z63_AF_OVERLAY_PAGE) == 0);
+    {
+        FxNativePage *ai_only = fx_z63_menu_page(2u, 0x92u);
+        assert(ai_only != 0);
+        const FxNativeDescriptor *rd =
+            (const FxNativeDescriptor *)(uintptr_t)ai_only->descriptor;
+        assert(rd && rd->count == 8u);
+        const FxNativeRow *rr = (const FxNativeRow *)(uintptr_t)rd->rows;
+        assert(rr[7].word[6] == FX_Z63_AI_ROW_ID);
+    }
     {
         FxNativeMenu *sys_menu = (FxNativeMenu *)system_page;
         uint32_t dbg_row = category_row(sys_menu, u"调试桥");

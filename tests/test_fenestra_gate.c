@@ -430,6 +430,15 @@ static void test_catalog(void)
             assert(catalog[i].category == Z63_CATEGORY_SYSTEM);
             assert((catalog[i].flags & Z63_EXT_FLAG_UI_ROW) == 0u);
         }
+        if (catalog[i].id_code == Z63_FEATURE_AF_SUBJECT_OVERLAY) {
+            assert(catalog[i].kind == Z63_EXT_KIND_OVERLAY);
+            assert((catalog[i].flags & Z63_EXT_FLAG_UI_ROW) != 0u);
+            assert((catalog[i].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+            assert((catalog[i].flags & Z63_EXT_FLAG_DEFAULT_ON) == 0u);
+            assert(catalog[i].native_area == Z63_MENU_AREA_AF);
+            assert(catalog[i].native_page == 0x92u);
+            assert(catalog[i].row_id == 0x7f88u);
+        }
     }
     int pixel_shift = 0;
     for (size_t i = 0u; i < count; ++i) {
@@ -510,6 +519,10 @@ static void test_first_boot_and_gate(void)
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "wav_shutter"));
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "raw_quality"));
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "r3d_ne"));
+    assert(!z63_fenestra_adapter_feature_allowed(&adapter, "af_subject_overlay"));
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_AF_SUBJECT_OVERLAY));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_AF_SUBJECT_OVERLAY, 1) ==
+           Z63_GATE_ERR_GATED);
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_RAW_QUALITY));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_RAW_QUALITY, 1) ==
            Z63_GATE_ERR_GATED);
