@@ -2064,6 +2064,18 @@ int main(void)
         assert(z63_log_type_detect_io(&mock_backend.log) == -1);
         assert(fx_z63_lut3d_restore(&host_port) == 0);
         assert(z63_log_type_detect_io(&mock_backend.log) == 0);
+
+        /* Picking a cube from the menu follows the folder's Log mode: the
+         * LOG3G10 folder holds decoders, so curve A goes identity; N-Log and
+         * S-Log3 cubes keep the stock decode. */
+        assert(fx_z63_item51_apply_log_type(&host_port, log) == 0);
+        assert(fx_z63_lut3d_scan(&host_port) == 2);
+        assert(fx_z63_lut3d_apply_file(&host_port, 0u) == 0);
+        assert(fx_z63_item51_lut3d_kind(&host_port, &value) == 1);
+        assert(value == (log == FX_Z63_LOG_LOG3G10
+            ? FX_Z63_LUT3D_KIND_PASSTHROUGH : FX_Z63_LUT3D_KIND_CREATIVE));
+        assert(fx_z63_lut3d_apply_file(&host_port, FX_Z63_LUT3D_FILE_OFF) == 0);
+        assert(fx_z63_item51_apply_log_type(&host_port, FX_Z63_LOG_NLOG) == 0);
     }
     free(g_card_buf);
     g_card_buf = NULL;

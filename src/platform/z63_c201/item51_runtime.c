@@ -1051,6 +1051,11 @@ int fx_z63_lut3d_apply_file(FxZ63PortState *port, uint32_t index)
     lut3d_set_error(0);
     atomic_store_explicit(&port->item51.lut3d_file_idx[log], index,
                           memory_order_release);
+    /* A LOG3G10-folder cube is the decoder itself: curve A must be identity or
+     * the stock Log->709 decode runs twice and the image goes grey.  Creative
+     * folders (NLOG/SLOG3) keep stock decode then LUT. */
+    (void)fx_z63_item51_select_lut3d_kind(port, log == FX_Z63_LOG_LOG3G10
+        ? FX_Z63_LUT3D_KIND_PASSTHROUGH : FX_Z63_LUT3D_KIND_CREATIVE);
     /* Mirror into legacy slot index when it fits the short-name FXLUT2 slots. */
     uint32_t mirror_slot = index < FX_Z63_LUT3D_SLOTS &&
         text_cmp(port->item51.lut3d_file_name[index],
