@@ -335,6 +335,36 @@ static int host_state_load(void *ctx, int *out_master_on,
     return Z63_GATE_ERR_STATE;
 }
 
+static int gate_verify_exact_record_readback(const GateCfgRecord *expected)
+{
+    if (!expected || fx_card_port_boot_aborted() || !fx_card_port_card_mounted())
+        return Z63_GATE_ERR_STORE;
+    int32_t fd = fx_card_boot_open(0, GATE_CFG_PATH, FX_TEXT_READ);
+    if (fd < 0)
+        return Z63_GATE_ERR_STORE;
+    uint8_t raw[sizeof(GateCfgRecord) + 1u];
+    uint32_t total = 0u;
+    uint32_t read_rc = 0u;
+    while (total < sizeof(raw)) {
+        uint32_t chunk = 0u;
+        read_rc = fx_card_boot_read_native(0, fd, raw + total,
+                                           (uint32_t)(sizeof(raw) - total), &chunk);
+        if (read_rc != 0u || chunk == 0u)
+            break;
+        total += chunk;
+    }
+    uint32_t closed = fx_card_boot_close(0, fd);
+    if (read_rc != 0u || closed != 0u || total != sizeof(GateCfgRecord) ||
+        memcmp(raw, expected, sizeof(GateCfgRecord)) != 0)
+        return Z63_GATE_ERR_STORE;
+    GateCfgRecord got;
+    memcpy(&got, raw, sizeof(got));
+    if (memcmp(got.magic, GATE_CFG_MAGIC, sizeof(got.magic)) != 0 ||
+        gate_crc32(&got, offsetof(GateCfgRecord, crc32)) != got.crc32)
+        return Z63_GATE_ERR_STORE;
+    return Z63_GATE_OK;
+}
+
 static int host_state_save(void *ctx, int master_on, uint32_t enabled_mask)
 {
     (void)ctx;
@@ -350,8 +380,10 @@ static int host_state_save(void *ctx, int master_on, uint32_t enabled_mask)
     rec.crc32 = gate_crc32(&rec, offsetof(GateCfgRecord, crc32));
     uint32_t written = 0u;
     uint32_t rc = fx_z63_journal_native_write(fd, &rec, (uint32_t)sizeof(rec), &written, 0);
-    (void)fx_card_boot_close(0, fd);
-    return (rc == 0u && written == sizeof(rec)) ? Z63_GATE_OK : Z63_GATE_ERR_STORE;
+    uint32_t closed = fx_card_boot_close(0, fd);
+    if (rc != 0u || written != sizeof(rec) || closed != 0u)
+        return Z63_GATE_ERR_STORE;
+    return gate_verify_exact_record_readback(&rec);
 }
 
 int fx_z63_fenestra_gate_boot(FxZ63PortState *port)

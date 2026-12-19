@@ -568,8 +568,8 @@ static uint32_t toggle_master(void *context) {
     FxZ63Menu *state = menu_state();
     if (!state || !state->owner || fx_z63_item51_record_busy()) return 0u;
     int current = atomic_load_explicit(&state->owner->fenestra_master_on, memory_order_acquire) != 0u;
-    (void)fx_z63_fenestra_gate_set_master(state->owner, current ? 0 : 1);
-    return 1u;
+    return fx_z63_fenestra_gate_set_master(state->owner, current ? 0 : 1) == Z63_GATE_OK
+        ? 1u : 0u;
 }
 
 static uint32_t restore_factory(void *context) {
@@ -1766,6 +1766,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     };
     static const uint16_t status_on_prefix[2][12] = {u"状态: 已启用 ", u"狀態: 已啟用 "};
     static const uint16_t status_warn_prefix[2][14] = {u"状态: 部分失败 ", u"狀態: 部分異常 "};
+    static const uint16_t status_store_error[2][12] = {u"状态: 保存失败", u"狀態: 儲存失敗"};
     static const uint16_t status_slash[] = u"/";
     static const uint16_t status_misans[] = u" · MiSans";
     static const uint16_t status_stock_font[2][10] = {u" / 默认字体", u" / 預設字體"};
@@ -2128,6 +2129,10 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             }
             case MASTER_STATUS_TEXT: {
                 const z63_fenestra_adapter_t *ad = &state->owner->fenestra_adapter;
+                if (ad->gate.last_result == Z63_GATE_ERR_STORE) {
+                    *text = status_store_error[li];
+                    break;
+                }
                 if (!ad->gate.master_on) {
                     uint32_t bad = ad->gate.failed_rollback_mask != 0u ? 1u : 0u;
                     *text = status_off[li][bad];
