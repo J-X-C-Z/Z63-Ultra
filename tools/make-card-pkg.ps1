@@ -506,6 +506,7 @@ foreach ($id in $wlmIds) {
         Copy-Item -LiteralPath (Join-Path $wlmFen $name) -Destination (Join-Path $outFen $name) -Force
     }
 }
+if (-not $ResolvedHif) { throw 'Resolved HIF path is empty before package copy' }
 Copy-Item -LiteralPath $ResolvedHif -Destination (Join-Path $outFen 'FONTS\ZH_CN.HIF') -Force
 $lintTool = Join-Path $script:WorktreeFull 'tools\menu-lint.py'
 Invoke-NativeLogged -Name 'menu-lint' -Exe $Python -Arguments @(
