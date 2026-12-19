@@ -2393,6 +2393,12 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         static const uint16_t lut_err_limit[2][24] = {
             {u"! 文件过大: "}, {u"! 檔案過大: "},
         };
+        static const uint16_t lut_err_input[2][48] = {
+            {u"! 无可选 LUT (还原需 R3D NE/Log3G10 模式): "},
+            {u"! 無可選 LUT (還原需 R3D NE/Log3G10 模式): "},
+        };
+        static const uint16_t lut_grp_restore[2][10] = {{u"[还原] "}, {u"[還原] "}};
+        static const uint16_t lut_grp_creative[2][10] = {{u"[创意] "}, {u"[創意] "}};
         static const uint32_t lut_strength_values[4] = {
             FX_Z63_LUT3D_STRENGTH_100, FX_Z63_LUT3D_STRENGTH_75,
             FX_Z63_LUT3D_STRENGTH_50, FX_Z63_LUT3D_STRENGTH_25,
@@ -2415,6 +2421,8 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 err_prefix = lut_err_range[li];
             else if (lerr == FX_Z63_LUT3D_ERR_LIMIT)
                 err_prefix = lut_err_limit[li];
+            else if (lerr == FX_Z63_LUT3D_ERR_INPUT)
+                err_prefix = lut_err_input[li];
             if (err_prefix) {
                 for (uint32_t i = 0u; err_prefix[i] && pos < 70u; i++)
                     row[pos++] = err_prefix[i];
@@ -2474,6 +2482,13 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             if (selected) {
                 row[pos++] = 0x2713u;
                 row[pos++] = 0x20u;
+            }
+            if (fcount > 0u) {
+                const uint16_t *grp = fx_z63_lut3d_file_group(state->owner,
+                    fx_z63_lut3d_page(state->owner) * FX_Z63_LUT3D_PAGE_SLOTS + index) ==
+                    FX_Z63_LUT3D_GRP_RESTORE ? lut_grp_restore[li] : lut_grp_creative[li];
+                for (uint32_t i = 0u; grp[i] && pos < 71u; i++)
+                    row[pos++] = grp[i];
             }
             if (name[0]) {
                 for (uint32_t i = 0u; name[i] && pos < 71u; i++)
