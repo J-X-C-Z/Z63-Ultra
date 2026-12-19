@@ -417,12 +417,16 @@ static void video_pick(FxNativePage **nav) {
         !fx_z63_item51_master(&s->owner->item51) ||
         atomic_load(&s->owner->record.requested) || atomic_load(&s->owner->record.bound)) return;
     uint32_t parent = video_parent(), row = fx_native_page_row_index(*nav);
+    if (video_stock_fallback(parent, row)) {
+        VIDEO_FN(0x40590fc0u, void (*)(FxNativePage **))(nav);
+        return;
+    }
     int grade = video_grade(parent), logs = video_logs(s->owner), grades = video_grades(s->owner);
     if (!video_admit(parent, row, logs, grades, fx_z63_item51_record_busy())) return;
     uint32_t key = parent == HV10 ? FX_Z63_NLOG_NR_TONE_H265 : FX_Z63_PRO_RES_TONE_KEY;
     uint32_t type = parent == HV10 ? 3u : 4u;
-    uint32_t tone = row == 4u || row == 6u ? 0u : row == 7u ? 1u : 2u;
-    uint32_t log = row >= 9u ? 1u + (row - 9u) % 2u : 0u;
+    uint32_t tone = video_row_tone(row);
+    uint32_t log = video_row_log(row);
     uint32_t prior = video_get(FX_Z63_PRO_RES_FILE_TYPE_KEY), before = video_get(key), old = 0;
     if (prior < 1u || prior > 6u || before > 2u) return;
     if (logs) (void)fx_z63_item51_log_type(s->owner, &old);
@@ -1844,11 +1848,10 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
         if (fx_z63_item51_master(&state->owner->item51)) {
             if (state->video_installed) {
 #if defined(__aarch64__)
-                if (state->video_ready && !state->video_fault) {
-                    if (page == VIDEO_FILE && video_grades(owner)) return &state->files.page;
-                    if (page == VIDEO_TONE && (video_grades(owner) || video_logs(owner)))
-                        return &state->tones.page;
-                }
+                if (video_custom_page(page, fx_z63_item51_master(&state->owner->item51),
+                                      (int)state->video_ready, (int)state->video_fault,
+                                      video_grades(owner), video_logs(owner)))
+                    return page == VIDEO_FILE ? &state->files.page : &state->tones.page;
 #endif
                 if (page == VIDEO_PAGE && state->video_feature_mask != 0u)
                     return &state->video_page;

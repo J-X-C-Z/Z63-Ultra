@@ -133,6 +133,28 @@ static inline int video_grade(uint32_t id) {
     return -1;
 }
 
+/* The custom 0x116/0x117 copies are only served while the master and at
+ * least one owning video feature are live. */
+static inline int video_custom_page(uint32_t page, int master, int ready, int fault,
+                                    int grades, int logs) {
+    if (!master || !ready || fault || (page != VIDEO_FILE && page != VIDEO_TONE))
+        return 0;
+    return page == VIDEO_FILE ? grades != 0 : (grades != 0 || logs != 0);
+}
+
+/* Non-ProRes / non-H.265-10-bit file rows keep the stock tone confirm path. */
+static inline int video_stock_fallback(uint32_t parent, unsigned row) {
+    return row < 9u && video_grade(parent) < 0 && parent != HV10;
+}
+
+static inline uint32_t video_row_tone(unsigned row) {
+    return row == 4u || row == 6u ? 0u : row == 7u ? 1u : 2u;
+}
+
+static inline uint32_t video_row_log(unsigned row) {
+    return row >= 9u ? 1u + (row - 9u) % 2u : 0u;
+}
+
 /* The raw families retain their stock entry and event handlers. */
 static inline int video_visible(uint32_t parent, unsigned row, int logs) {
     if (video_grade(parent) >= 0)
