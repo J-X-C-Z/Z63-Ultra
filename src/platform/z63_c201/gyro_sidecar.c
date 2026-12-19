@@ -68,7 +68,7 @@ static uint64_t tick_rate(void)
 #endif
 }
 
-#define FX_Z63_GYRO_ROUTE_SITE UINTPTR_C(0x41025464)
+#define FX_Z63_GYRO_ROUTE_SITE ((uintptr_t)0x41025464u)
 #define FX_Z63_GYRO_ROUTE_STOCK UINT32_C(0x14000009)
 extern uint64_t fx_z63_gyro_evr_gate(uint64_t);
 
@@ -80,7 +80,7 @@ int fx_z63_gyro_route_set(FxZ63PortState *port, int on)
     uint32_t word = FX_Z63_GYRO_ROUTE_STOCK;
     if (on) {
         intptr_t delta = (intptr_t)(uintptr_t)&fx_z63_gyro_evr_gate - (intptr_t)FX_Z63_GYRO_ROUTE_SITE;
-        if ((delta & 3) || delta < -(INTPTR_C(1) << 27) || delta >= (INTPTR_C(1) << 27)) return -1;
+        if ((delta & 3) || delta < -((intptr_t)1 << 27) || delta >= ((intptr_t)1 << 27)) return -1;
         word = UINT32_C(0x14000000) | ((uint32_t)(delta / 4) & UINT32_C(0x03ffffff));
     }
     if (fx_card_boot_code_write(FX_Z63_GYRO_ROUTE_SITE, &word, 4u) != FX_OK) return -1;
