@@ -916,7 +916,7 @@ int main(void) {
     assert(!fx_z63_menu_page(2u, 0x701au) && !fx_z63_menu_page(2u, 0x701cu));
     FxNativeDescriptor *lut_desc = (FxNativeDescriptor *)(uintptr_t)lut_page->descriptor;
     FxNativeDescriptor *lut_set_desc = (FxNativeDescriptor *)(uintptr_t)lut_settings->descriptor;
-    assert(lut_desc->count == 6u && lut_set_desc->count == 6u);
+    assert(lut_desc->count == 8u && lut_set_desc->count == 6u);
     const FxNativeRow *lut_rows = (const FxNativeRow *)(uintptr_t)lut_desc->rows;
     const FxNativeRow *lut_set_rows = (const FxNativeRow *)(uintptr_t)lut_set_desc->rows;
     for (uint32_t i = 0u; i < 4u; ++i) {
@@ -924,7 +924,8 @@ int main(void) {
         assert(lut_rows[1u + i].word[6] == 0x7e71u + i);
     }
     assert(lut_rows[0].word[0] == 3484u && lut_rows[0].word[6] == 0x7e70u);
-    assert(lut_rows[5].word[0] == 3489u && lut_rows[5].word[6] == 0x7e79u);
+    assert(lut_rows[5].word[6] == 0x7e7au && lut_rows[6].word[6] == 0x7e7bu);
+    assert(lut_rows[7].word[0] == 3489u && lut_rows[7].word[6] == 0x7e79u);
     assert(lut_set_rows[5].word[6] == 0x7e85u);
     FxNativePage *va_page = fx_z63_menu_page(2u, 0x700bu);
     assert(va_page != 0);

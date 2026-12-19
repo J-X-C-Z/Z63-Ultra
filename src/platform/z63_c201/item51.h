@@ -82,10 +82,14 @@ typedef struct {
     _Atomic uint32_t view_assist, view_assist_selected;
     _Atomic uint32_t view_assist_saved, view_assist_saved_valid;
     _Atomic uint32_t lut3d_slot, lut3d_selected, lut3d_name_count;
+    _Atomic uint32_t lut3d_file_count, lut3d_page;
     _Atomic uint32_t lut3d_slots[FX_Z63_LOG_COUNT];
+    _Atomic uint32_t lut3d_file_idx[FX_Z63_LOG_COUNT];
     _Atomic uint32_t lut3d_kind_mask;
     _Atomic uint32_t lut3d_strength, lut3d_route;
     char lut3d_name[FX_Z63_LUT3D_SLOTS][FX_Z63_LUT3D_NAME_MAX];
+    uint8_t lut3d_file_src[FX_Z63_LUT3D_MAX_FILES];
+    char lut3d_file_name[FX_Z63_LUT3D_MAX_FILES][FX_Z63_LUT3D_FILE_NAME_MAX];
     _Atomic uint32_t last_mask_ratio;
     _Atomic uint64_t window_rows;
     _Atomic uint32_t blacklevel_stills;
@@ -130,14 +134,22 @@ static inline void fx_z63_item51_init(FxZ63Item51 *state) {
     atomic_init(&state->lut3d_slot, FX_Z63_LUT3D_OFF);
     atomic_init(&state->lut3d_selected, 0u);
     atomic_init(&state->lut3d_name_count, 0u);
-    for (uint32_t i = 0u; i < FX_Z63_LOG_COUNT; i++)
+    atomic_init(&state->lut3d_file_count, 0u);
+    atomic_init(&state->lut3d_page, 0u);
+    for (uint32_t i = 0u; i < FX_Z63_LOG_COUNT; i++) {
         atomic_init(&state->lut3d_slots[i], FX_Z63_LUT3D_OFF);
+        atomic_init(&state->lut3d_file_idx[i], FX_Z63_LUT3D_FILE_OFF);
+    }
     atomic_init(&state->lut3d_kind_mask, 0u);
     atomic_init(&state->lut3d_strength, FX_Z63_LUT3D_STRENGTH_DEFAULT);
     atomic_init(&state->lut3d_route, FX_Z63_LUT3D_ROUTE_DEFAULT);
     for (uint32_t i = 0u; i < FX_Z63_LUT3D_SLOTS; i++)
         for (uint32_t j = 0u; j < FX_Z63_LUT3D_NAME_MAX; j++)
             state->lut3d_name[i][j] = '\0';
+    for (uint32_t i = 0u; i < FX_Z63_LUT3D_MAX_FILES; i++) {
+        state->lut3d_file_src[i] = 0u;
+        state->lut3d_file_name[i][0] = '\0';
+    }
     atomic_init(&state->last_mask_ratio, FX_Z63_DESQ_OFF);
     atomic_init(&state->window_rows, 0u);
     atomic_init(&state->blacklevel_stills, 0u);
