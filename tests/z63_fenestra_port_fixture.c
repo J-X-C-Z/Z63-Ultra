@@ -1109,6 +1109,9 @@ int main(void) {
     FxZ63PortState state2;
     memset(&state2, 0, sizeof(state2));
     g_port = &state2;
+    fx_z63_ptp_init(&state2.ptp);
+    fx_z63_debug_prepare(&state2);
+    fx_z63_ptp_probe(&state2);
     uint32_t opens_before = g_hif_opens;
     assert(fx_z63_fenestra_gate_boot(&state2) == Z63_GATE_OK);
     assert(fx_z63_assets_font_boot(&state2) == Z63_FONT_ERR_NOT_ACTIVE);
@@ -1146,6 +1149,9 @@ int main(void) {
     FxZ63PortState state3;
     memset(&state3, 0, sizeof(state3));
     g_port = &state3;
+    fx_z63_ptp_init(&state3.ptp);
+    fx_z63_debug_prepare(&state3);
+    fx_z63_ptp_probe(&state3);
     assert(fx_z63_fenestra_gate_boot(&state3) == Z63_GATE_OK);
     FxNativePage *direct_vid = fx_z63_menu_page(2u, 0x010au);
     assert(direct_vid && direct_vid != &g_video_page);
@@ -1186,6 +1192,9 @@ int main(void) {
     FxZ63PortState state4;
     memset(&state4, 0, sizeof(state4));
     g_port = &state4;
+    fx_z63_ptp_init(&state4.ptp);
+    fx_z63_debug_prepare(&state4);
+    fx_z63_ptp_probe(&state4);
     assert(fx_z63_fenestra_gate_boot(&state4) == Z63_GATE_OK);
     assert(state4.fenestra_adapter.gate.last_result == Z63_GATE_OK);
     assert(state4.fenestra_adapter.last_result == Z63_GATE_OK);
