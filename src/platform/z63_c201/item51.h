@@ -96,7 +96,6 @@ typedef struct {
     _Atomic uint32_t lut3d_strength, lut3d_route;
     char lut3d_name[FX_Z63_LUT3D_SLOTS][FX_Z63_LUT3D_NAME_MAX];
     uint8_t lut3d_file_src[FX_Z63_LUT3D_MAX_FILES];
-    uint8_t lut3d_file_in[FX_Z63_LUT3D_MAX_FILES];
     char lut3d_file_name[FX_Z63_LUT3D_MAX_FILES][FX_Z63_LUT3D_FILE_NAME_MAX];
     _Atomic uint32_t last_mask_ratio;
     _Atomic uint64_t window_rows;
@@ -157,7 +156,6 @@ static inline void fx_z63_item51_init(FxZ63Item51 *state) {
             state->lut3d_name[i][j] = '\0';
     for (uint32_t i = 0u; i < FX_Z63_LUT3D_MAX_FILES; i++) {
         state->lut3d_file_src[i] = 0u;
-        state->lut3d_file_in[i] = 0u;
         state->lut3d_file_name[i][0] = '\0';
     }
     atomic_init(&state->last_mask_ratio, FX_Z63_DESQ_OFF);

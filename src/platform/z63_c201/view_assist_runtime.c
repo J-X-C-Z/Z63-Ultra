@@ -427,13 +427,6 @@ static uint64_t custom_table_ptr(uint64_t tables[2][12], uint32_t type)
     if (port) {
         (void)fx_z63_item51_lut3d_strength(port, &strength);
         (void)fx_z63_item51_lut3d_kind(port, &kind);
-        /* A restore cube already decodes its input log (measured Log3G10 ->
-         * Rec709 lift), so curve A must be identity; decoding first would
-         * decode twice.  Creative cubes take the stock decode then the LUT. */
-        uint32_t fidx = fx_z63_lut3d_file_selected(port);
-        if (fidx < fx_z63_lut3d_file_count(port) &&
-            fx_z63_lut3d_file_group(port, fidx) == FX_Z63_LUT3D_GRP_RESTORE)
-            kind = FX_Z63_LUT3D_KIND_PASSTHROUGH;
     }
     va_custom_sync(strength, type, kind);
     uint32_t act = atomic_load_explicit(&va_custom_active, memory_order_acquire);

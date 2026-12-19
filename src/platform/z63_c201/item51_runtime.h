@@ -20,8 +20,6 @@ int fx_z63_lut3d_scan(struct FxZ63PortState *port);
 uint32_t fx_z63_lut3d_file_count(const struct FxZ63PortState *port);
 uint32_t fx_z63_lut3d_file_selected(const struct FxZ63PortState *port);
 uint32_t fx_z63_lut3d_file_src(const struct FxZ63PortState *port, uint32_t index);
-/* FX_Z63_LUT3D_GRP_RESTORE (Log3G10-input, listed first) or FX_Z63_LUT3D_GRP_CREATIVE. */
-uint32_t fx_z63_lut3d_file_group(const struct FxZ63PortState *port, uint32_t index);
 const char *fx_z63_lut3d_file_name(const struct FxZ63PortState *port, uint32_t index);
 uint32_t fx_z63_lut3d_page(const struct FxZ63PortState *port);
 uint32_t fx_z63_lut3d_page_count(const struct FxZ63PortState *port);

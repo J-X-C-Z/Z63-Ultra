@@ -395,9 +395,9 @@ static int card_read(void *ctx, uint8_t *dst, uint32_t cap)
 int fx_z63_lut3d_load_card(const char *path)
 {
     static const char *const prefixes[] = {
-        FX_Z63_LUT3D_PREFIX,
-        FX_Z63_LUT3D_RED_REC709_PREFIX,
-        FX_Z63_LUT3D_RED_CREATIVE_PREFIX,
+        FX_Z63_LUT3D_NLOG_PREFIX,
+        FX_Z63_LUT3D_SLOG3_PREFIX,
+        FX_Z63_LUT3D_LOG3G10_PREFIX,
     };
     if (!path)
         return FX_Z63_LUT3D_ERR_FORMAT;
