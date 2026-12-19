@@ -137,8 +137,10 @@ _Static_assert(FX_Z63_AF_OVERLAY_TEXT_BASE + FX_Z63_AF_OVERLAY_TEXT_COUNT == CAT
 #define FEATURE_HELP_TEXT_END (FEATURE_HELP_TEXT_BASE + 32u)
 #define MAIN_HELP_TEXT_BASE FEATURE_HELP_TEXT_END
 #define MAIN_HELP_TEXT_END (MAIN_HELP_TEXT_BASE + 8u)
-_Static_assert(MAIN_HELP_TEXT_END <= TEXT_BANK_END,
-               "Fenestra help text IDs fit before text bank end");
+#define LUT_PREV_TEXT MAIN_HELP_TEXT_END
+#define LUT_NEXT_TEXT (MAIN_HELP_TEXT_END + 1u)
+_Static_assert(LUT_NEXT_TEXT + 1u <= TEXT_BANK_END,
+               "Fenestra help and LUT paging text IDs fit before text bank end");
 
 #include "video_native_menu.h"
 
@@ -604,9 +606,30 @@ static uint32_t handled(void *context) {
     static uint32_t name(void *context) { \
         (void)context; \
         FxZ63Menu *state = menu_state(); \
-        if (state) (void)fx_z63_lut3d_apply(state->owner, (value)); \
+        if (!state) return 1u; \
+        if ((value) == FX_Z63_LUT3D_OFF) { \
+            (void)fx_z63_lut3d_apply_file(state->owner, FX_Z63_LUT3D_FILE_OFF); \
+        } else if (fx_z63_lut3d_file_count(state->owner) > 0u) { \
+            uint32_t idx = fx_z63_lut3d_page(state->owner) * FX_Z63_LUT3D_PAGE_SLOTS + (value); \
+            if (idx < fx_z63_lut3d_file_count(state->owner)) \
+                (void)fx_z63_lut3d_apply_file(state->owner, idx); \
+        } else { \
+            (void)fx_z63_lut3d_apply(state->owner, (value)); \
+        } \
         return 1u; \
     }
+static uint32_t select_lut_prev_page(void *context) {
+    (void)context;
+    FxZ63Menu *state = menu_state();
+    if (state) fx_z63_lut3d_page_step(state->owner, -1);
+    return 1u;
+}
+static uint32_t select_lut_next_page(void *context) {
+    (void)context;
+    FxZ63Menu *state = menu_state();
+    if (state) fx_z63_lut3d_page_step(state->owner, 1);
+    return 1u;
+}
 #define LUT_STRENGTH_CHOICE(name, value) \
     static uint32_t name(void *context) { \
         (void)context; \
@@ -647,8 +670,6 @@ NLONR_CHOICE(select_nlog_nr_high, FX_Z63_NLOG_NR_HIGH)
 NLONR_CHOICE(select_nlog_nr_normal, FX_Z63_NLOG_NR_NORMAL)
 NLONR_CHOICE(select_nlog_nr_low, FX_Z63_NLOG_NR_LOW)
 NLONR_CHOICE(select_nlog_nr_off, FX_Z63_NLOG_NR_OFF)
-VA_CHOICE(select_va_off, FX_Z63_VIEW_ASSIST_OFF)
-VA_CHOICE(select_va_on, FX_Z63_VIEW_ASSIST_ON)
 VA_MODE_CHOICE(select_va_mode_off, FX_Z63_VA_MODE_OFF)
 VA_MODE_CHOICE(select_va_mode_monitor, FX_Z63_VA_MODE_MONITOR)
 VA_MODE_CHOICE(select_va_mode_burn, FX_Z63_VA_MODE_BURN)
@@ -1308,6 +1329,8 @@ static int install_lut_menus(FxZ63Menu *state,
         {LUT_OPT_TEXT + 1u, 0x7e72u, 0u, 0u, (uintptr_t)select_lut_slot1, LUT_OPTION_PAGE},
         {LUT_OPT_TEXT + 2u, 0x7e73u, 0u, 0u, (uintptr_t)select_lut_slot2, LUT_OPTION_PAGE},
         {LUT_OPT_TEXT + 3u, 0x7e74u, 0u, 0u, (uintptr_t)select_lut_slot3, LUT_OPTION_PAGE},
+        {LUT_PREV_TEXT, 0x7e7au, 0u, 0u, (uintptr_t)select_lut_prev_page, LUT_OPTION_PAGE},
+        {LUT_NEXT_TEXT, 0x7e7bu, 0u, 0u, (uintptr_t)select_lut_next_page, LUT_OPTION_PAGE},
         {LUT_SETTINGS_TEXT, 0x7e79u, 0u, 0u, (uintptr_t)handled, LUT_SETTINGS_PAGE},
     };
     const FxNativeEntry lut_settings_entries[] = {
@@ -1583,8 +1606,10 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     }
     if (monitor && monitor_descriptor && monitor_rows && monitor_events) {
         const FxNativeEntry va_entries[] = {
-            {VA_OPT_TEXT, 0x7e50u, 0u, 0u, (uintptr_t)select_va_off, VA_OPTION_PAGE},
-            {VA_OPT_TEXT + 1u, 0x7e51u, 0u, 0u, (uintptr_t)select_va_on, VA_OPTION_PAGE},
+            {LUT_MODE_OPT_TEXT, 0x7e50u, 0u, 0u, (uintptr_t)select_va_mode_off, VA_OPTION_PAGE},
+            {LUT_MODE_OPT_TEXT + 1u, 0x7e51u, 0u, 0u, (uintptr_t)select_va_mode_monitor, VA_OPTION_PAGE},
+            {LUT_MODE_OPT_TEXT + 2u, 0x7e52u, 0u, 0u, (uintptr_t)select_va_mode_burn, VA_OPTION_PAGE},
+            {LUT_MODE_OPT_TEXT + 3u, 0x7e53u, 0u, 0u, (uintptr_t)select_va_mode_both, VA_OPTION_PAGE},
         };
         const FxNativeMenuProfile monitor_option_profile = {
             monitor, &monitor_rows[MONITOR_VIEW_ASSIST_ROW], state->navigation,
@@ -2250,8 +2275,9 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     };
 
     FxZ63Menu *state = menu_state();
-    if (state && id >= (int32_t)LUT_ROW_TEXT && id < (int32_t)LUT_TEXT_END) {
-        static uint16_t lut_dyn[1u + FX_Z63_LUT3D_SLOTS][48];
+    if (state && ((id >= (int32_t)LUT_ROW_TEXT && id < (int32_t)LUT_TEXT_END) ||
+                  id == (int32_t)LUT_PREV_TEXT || id == (int32_t)LUT_NEXT_TEXT)) {
+        static uint16_t lut_dyn[3u + FX_Z63_LUT3D_SLOTS][72];
         static const uint16_t lut_title[] = u"Log 还原 LUT";
         static const uint16_t lut_off_txt[2][8] = {
             {u"关闭"}, {u"關閉"},
@@ -2291,15 +2317,22 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         if (id == LUT_ROW_TEXT) {
             uint16_t *row = lut_dyn[0];
             uint32_t pos = 0u;
-            for (uint32_t i = 0u; i < 8u && pos < 46u; i++)
+            for (uint32_t i = 0u; i < 8u && pos < 70u; i++)
                 row[pos++] = lut_row_prefix[i];
+            uint32_t fcount = fx_z63_lut3d_file_count(state->owner);
+            uint32_t fidx = fx_z63_lut3d_file_selected(state->owner);
             uint32_t slot = lut_current(state);
-            if (slot < FX_Z63_LUT3D_SLOTS) {
-                const char *name = fx_z63_lut3d_slot_name(state->owner, slot);
-                for (uint32_t i = 0u; name[i] && pos < 47u; i++)
-                    row[pos++] = (uint16_t)(uint8_t)name[i];
+            const char *active_name = "";
+            if (fcount > 0u && fidx < fcount) {
+                active_name = fx_z63_lut3d_file_name(state->owner, fidx);
+            } else if (slot < FX_Z63_LUT3D_SLOTS) {
+                active_name = fx_z63_lut3d_slot_name(state->owner, slot);
+            }
+            if (active_name[0]) {
+                for (uint32_t i = 0u; active_name[i] && pos < 71u; i++)
+                    row[pos++] = (uint16_t)(uint8_t)active_name[i];
             } else {
-                for (uint32_t i = 0u; lut_off_txt[li][i] && pos < 47u; i++)
+                for (uint32_t i = 0u; lut_off_txt[li][i] && pos < 71u; i++)
                     row[pos++] = lut_off_txt[li][i];
             }
             row[pos] = 0u;
@@ -2318,21 +2351,52 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             uint32_t index = (uint32_t)id - LUT_OPT_TEXT;
             uint16_t *row = lut_dyn[1u + index];
             uint32_t pos = 0u;
-            if (lut_current(state) == index) {
+            uint32_t fcount = fx_z63_lut3d_file_count(state->owner);
+            const char *name = "";
+            int selected = 0;
+            if (fcount > 0u) {
+                uint32_t fidx = fx_z63_lut3d_page(state->owner) * FX_Z63_LUT3D_PAGE_SLOTS + index;
+                if (fidx < fcount) {
+                    name = fx_z63_lut3d_file_name(state->owner, fidx);
+                    selected = fx_z63_lut3d_file_selected(state->owner) == fidx;
+                }
+            } else {
+                name = fx_z63_lut3d_slot_name(state->owner, index);
+                selected = lut_current(state) == index;
+            }
+            if (selected) {
                 row[pos++] = 0x2713u;
                 row[pos++] = 0x20u;
             }
-            const char *name = fx_z63_lut3d_slot_name(state->owner, index);
             if (name[0]) {
-                for (uint32_t i = 0u; name[i] && pos < 47u; i++)
+                for (uint32_t i = 0u; name[i] && pos < 71u; i++)
                     row[pos++] = (uint16_t)(uint8_t)name[i];
-            } else {
+            } else if (fcount == 0u) {
                 row[pos++] = (uint16_t)('L');
                 row[pos++] = (uint16_t)('U');
                 row[pos++] = (uint16_t)('T');
                 row[pos++] = (uint16_t)(' ');
                 row[pos++] = (uint16_t)('1' + index);
+            } else {
+                row[pos++] = (uint16_t)'-';
             }
+            row[pos] = 0u;
+            *text = row;
+        } else if (id == (int32_t)LUT_PREV_TEXT || id == (int32_t)LUT_NEXT_TEXT) {
+            static const uint16_t prev_prefix[2][8] = {{u"上一页 ("}, {u"上一頁 ("}};
+            static const uint16_t next_prefix[2][8] = {{u"下一页 ("}, {u"下一頁 ("}};
+            uint32_t buf_idx = id == (int32_t)LUT_PREV_TEXT
+                ? (1u + FX_Z63_LUT3D_SLOTS) : (2u + FX_Z63_LUT3D_SLOTS);
+            uint16_t *row = lut_dyn[buf_idx];
+            uint32_t pos = append_u16(row, 72u, 0u,
+                                      id == (int32_t)LUT_PREV_TEXT
+                                          ? prev_prefix[li] : next_prefix[li]);
+            uint32_t p = fx_z63_lut3d_page(state->owner) + 1u;
+            uint32_t total = fx_z63_lut3d_page_count(state->owner);
+            pos = append_u32(row, 72u, pos, p);
+            if (pos + 1u < 72u) row[pos++] = (uint16_t)'/';
+            pos = append_u32(row, 72u, pos, total);
+            if (pos + 1u < 72u) row[pos++] = (uint16_t)')';
             row[pos] = 0u;
             *text = row;
         } else if (id >= (int32_t)LUT_STRENGTH_OPT_TEXT &&
