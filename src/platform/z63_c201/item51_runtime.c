@@ -1,6 +1,7 @@
 #include "item51_runtime.h"
 #include "item51.h"
 #include "port.h"
+#include "boot_timing.h"
 #include "h265_log3g10.h"
 #include "view_assist_runtime.h"
 #include "photo_log.h"
@@ -363,6 +364,7 @@ int fx_z63_lut3d_config_boot(FxZ63PortState *port)
         return -1;
     if (!fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_LUT3D))
         return 0;
+    fx_z63_timing_begin();
     LutCfgRecord rec;
     int legacy = 0;
     int got = lut_cfg_read_record(&rec, &legacy);
@@ -408,6 +410,7 @@ int fx_z63_lut3d_config_boot(FxZ63PortState *port)
     fx_sha256(rec.names, sizeof(rec.names), digest);
     if (memcmp(digest, rec.name_sha256, sizeof(digest)) != 0)
         return lut_cfg_fail_closed(port);
+    fx_z63_timing_end(FX_T_LUT_CFG);
 
     s_lut_cfg_loading = 1;
     atomic_store_explicit(&port->item51.lut3d_strength, rec.strength,
@@ -833,6 +836,7 @@ int fx_z63_lut3d_scan(FxZ63PortState *port)
 {
     if (!port)
         return -1;
+    fx_z63_timing_begin();
     uint32_t prev_slots[FX_Z63_LOG_COUNT];
     char prev_names[FX_Z63_LOG_COUNT][FX_Z63_LUT3D_NAME_MAX];
     uint32_t prev_file_idx[FX_Z63_LOG_COUNT];
@@ -878,6 +882,7 @@ int fx_z63_lut3d_scan(FxZ63PortState *port)
     if (found == 0u) {
         if (had_selection)
             (void)fx_z63_lut3d_restore(port);
+        fx_z63_timing_end(FX_T_LUT_SCAN);
         for (uint32_t log = 0u; log < FX_Z63_LOG_COUNT; log++) {
             atomic_store_explicit(&port->item51.lut3d_slots[log],
                                   FX_Z63_LUT3D_OFF, memory_order_release);
@@ -933,6 +938,7 @@ int fx_z63_lut3d_scan(FxZ63PortState *port)
     }
     if (had_selection && current_changed)
         (void)fx_z63_lut3d_restore(port);
+    fx_z63_timing_end(FX_T_LUT_SCAN);
     return (int)found;
 }
 

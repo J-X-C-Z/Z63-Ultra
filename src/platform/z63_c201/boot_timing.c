@@ -1,0 +1,68 @@
+#include "boot_timing.h"
+#include "../../card_boot_native.h"
+
+extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);
+extern uint32_t fx_z63_journal_native_write(int32_t, const void *, uint32_t, uint32_t *, void *);
+
+static uint32_t s_ms[FX_T_SLOTS];
+static uint64_t s_began;
+static const char *const k_names[FX_T_SLOTS] = {
+    "gate_boot", "font_boot", "journal_activate", "wait_window", "catalog", "workers",
+    "settings", "attach_total", "app_gate", "menu_install", "app_total",
+    "lut_cfg", "lut_cube", "lut_scan",
+};
+_Static_assert(sizeof(k_names) / sizeof(k_names[0]) == FX_T_SLOTS, "timing names match slots");
+
+void fx_z63_timing_begin(void) {
+    s_began = fx_card_boot_clock_ms(0);
+}
+
+void fx_z63_timing_end(uint32_t slot) {
+    uint64_t now = fx_card_boot_clock_ms(0);
+    if (slot < FX_T_SLOTS && now >= s_began)
+        s_ms[slot] = (uint32_t)(now - s_began);
+}
+
+void fx_z63_timing_set(uint32_t slot, uint32_t ms) {
+    if (slot < FX_T_SLOTS) s_ms[slot] = ms;
+}
+
+uint32_t fx_z63_timing_get(uint32_t slot) {
+    return slot < FX_T_SLOTS ? s_ms[slot] : 0u;
+}
+
+static uint32_t append_u32(char *out, uint32_t pos, uint32_t cap, uint32_t value) {
+    char digits[10];
+    uint32_t n = 0u;
+    do {
+        digits[n++] = (char)('0' + value % 10u);
+        value /= 10u;
+    } while (value);
+    while (n && pos < cap) out[pos++] = digits[--n];
+    return pos;
+}
+
+void fx_z63_timing_write(const uint32_t *worker_ms, uint32_t count) {
+    char text[FX_T_SLOTS * 32u + 16u * 12u];
+    uint32_t len = 0u;
+    for (uint32_t i = 0u; i < FX_T_SLOTS; ++i) {
+        for (uint32_t k = 0u; k_names[i][k] && len < sizeof(text) - 1u; ++k)
+            text[len++] = k_names[i][k];
+        if (len < sizeof(text) - 1u) text[len++] = '=';
+        len = append_u32(text, len, sizeof(text) - 1u, s_ms[i]);
+        if (len < sizeof(text) - 1u) text[len++] = '\n';
+    }
+    if (count > 16u) count = 16u;
+    for (const char *p = "workers="; *p && len < sizeof(text) - 1u; ++p) text[len++] = *p;
+    for (uint32_t i = 0u; i < count; ++i) {
+        if (i && len < sizeof(text) - 1u) text[len++] = ',';
+        len = append_u32(text, len, sizeof(text) - 1u, worker_ms[i]);
+    }
+    if (len < sizeof(text) - 1u) text[len++] = '\n';
+    text[len] = '\0';
+    int32_t fd = fx_z63_journal_native_open("A:\\FENESTRA\\LOADTIME.TXT", 0x301u, 0u);
+    if (fd < 0) return;
+    uint32_t written = 0u;
+    (void)fx_z63_journal_native_write(fd, text, len, &written, 0);
+    (void)fx_card_boot_close(0, fd);
+}
