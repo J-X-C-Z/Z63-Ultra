@@ -129,6 +129,10 @@ uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *out) {
     if (!out) return 0u;
     if (key == FX_Z63_NLOG_NR_LEVEL_KEY) { *out = g_video_settings[0]; return 1u; }
     if (key == FX_Z63_VIEW_ASSIST_KEY) { *out = g_video_settings[1]; return 1u; }
+    if (key == FX_Z63_NLOG_NR_FILE_TYPE_KEY) {
+        *out = FX_Z63_NLOG_NR_FILE_H265;
+        return 1u;
+    }
     return 0u;
 }
 uint32_t fx_z63_video_native_set(uint32_t key, uint32_t value) {
@@ -671,6 +675,11 @@ int main(void) {
     assert(fx_z63_fenestra_feature_allowed(&state1, "item51.nlog_nr") == 1);
     assert(fx_z63_fenestra_feature_allowed(&state1, "item51.log_type") == 1);
     assert(fx_z63_fenestra_feature_allowed(&state1, "item51.view_assist") == 1);
+    {
+        uint32_t nlog_nr_seeded = 0u;
+        assert(fx_z63_item51_nlog_nr(&state1, &nlog_nr_seeded) == 1);
+        assert(nlog_nr_seeded == FX_Z63_NLOG_NR_LOW);
+    }
     assert(fx_z63_nlog_nr_apply(&state1, FX_Z63_NLOG_NR_NORMAL) == 0);
     assert(g_video_settings[0] == FX_Z63_NLOG_NR_NORMAL);
     assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_LOG3G10) == 1);
