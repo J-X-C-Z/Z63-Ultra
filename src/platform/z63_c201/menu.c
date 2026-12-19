@@ -7,6 +7,7 @@
 #include "menu_layout.h"
 #include "photo_menu.h"
 #include "photo_tools.h"
+#include "photo_enhance_menu.h"
 #include "nraw.h"
 #include "h265_quality.h"
 #include "wav_shutter.h"
@@ -682,6 +683,7 @@ FEATURE_TOGGLE(toggle_photo_tools, Z63_FEATURE_PHOTO_TOOLS)
 FEATURE_TOGGLE(toggle_3d_lut, Z63_FEATURE_3D_LUT)
 FEATURE_TOGGLE(toggle_blacklevel, Z63_FEATURE_BLACKLEVEL)
 FEATURE_TOGGLE(toggle_thermal_stop, Z63_FEATURE_THERMAL_STOP)
+FEATURE_TOGGLE(toggle_photo_enhance, Z63_FEATURE_PHOTO_ENHANCE)
 
 static uintptr_t feature_toggle_action(uint32_t id_code) {
     switch (id_code) {
@@ -713,6 +715,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_3D_LUT: return (uintptr_t)toggle_3d_lut;
     case Z63_FEATURE_BLACKLEVEL: return (uintptr_t)toggle_blacklevel;
     case Z63_FEATURE_THERMAL_STOP: return (uintptr_t)toggle_thermal_stop;
+    case Z63_FEATURE_PHOTO_ENHANCE: return (uintptr_t)toggle_photo_enhance;
     default: return 0u;
     }
 }
@@ -1964,6 +1967,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_3D_LUT]          = {u"3D LUT",         u"3D LUT"},
         [Z63_FEATURE_BLACKLEVEL]      = {u"黑电平闪烁修复", u"黑電平閃爍修復"},
         [Z63_FEATURE_THERMAL_STOP]    = {u"热保护停止", u"熱保護停止"},
+        [Z63_FEATURE_PHOTO_ENHANCE]   = {u"照片增强", u"相片增強"},
     };
     if (id_code >= 1u && id_code < 32u && labels[id_code][li][0])
         return labels[id_code][li];

@@ -1,6 +1,7 @@
 #include "fenestra_gate.h"
 #include "item51.h"
 #include "photo_tools.h"
+#include "photo_enhance.h"
 #include "storage_paths.h"
 #include "item51_runtime.h"
 #include "nlog_nr_runtime.h"
@@ -348,6 +349,9 @@ static int host_feature_reset(void *ctx, const z63_extension_desc_t *desc)
         break;
     case Z63_FEATURE_THERMAL_STOP:
         fx_z63_item51_reset_thermal_policy(port);
+        break;
+    case Z63_FEATURE_PHOTO_ENHANCE:
+        fx_z63_photo_enhance_reset(port);
         break;
     default:
         break;
