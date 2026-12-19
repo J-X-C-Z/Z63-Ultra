@@ -619,6 +619,7 @@ FEATURE_TOGGLE(toggle_debug_bridge, Z63_FEATURE_DEBUG_BRIDGE)
 FEATURE_TOGGLE(toggle_af_overlay, Z63_FEATURE_AF_SUBJECT_OVERLAY)
 FEATURE_TOGGLE(toggle_pixel_shift, Z63_FEATURE_PIXEL_SHIFT)
 FEATURE_TOGGLE(toggle_photo_tools, Z63_FEATURE_PHOTO_TOOLS)
+FEATURE_TOGGLE(toggle_blacklevel, Z63_FEATURE_BLACKLEVEL)
 
 static uintptr_t feature_toggle_action(uint32_t id_code) {
     switch (id_code) {
@@ -647,6 +648,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_AF_SUBJECT_OVERLAY: return (uintptr_t)toggle_af_overlay;
     case Z63_FEATURE_PIXEL_SHIFT: return (uintptr_t)toggle_pixel_shift;
     case Z63_FEATURE_PHOTO_TOOLS: return (uintptr_t)toggle_photo_tools;
+    case Z63_FEATURE_BLACKLEVEL: return (uintptr_t)toggle_blacklevel;
     default: return 0u;
     }
 }
@@ -924,7 +926,8 @@ static int sync_layouts(FxZ63Menu *state) {
     const int enable_va =
         fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist") != 0;
     const int enable_bl =
-        state->bl_installed && fx_z63_item51_master(&state->owner->item51);
+        state->bl_installed &&
+        fx_z63_fenestra_feature_allowed(state->owner, "black_level") != 0;
     const uint32_t combined = feature_mask |
                               (enable_va ? UINT32_C(0x100) : 0u) |
                               (enable_bl ? UINT32_C(0x200) : 0u);
@@ -1039,7 +1042,7 @@ static int install_blacklevel_menu(FxZ63Menu *state, const FxNativeEvent *row29,
 static int monitor_page_active(const void *window) {
     FxZ63Menu *state = menu_state();
     if (!state || !state->monitor_installed || !state->bl_installed || !window ||
-        !fx_z63_item51_master(&state->owner->item51))
+        !fx_z63_fenestra_feature_allowed(state->owner, "black_level"))
         return 0;
     return *(const uintptr_t *)((const uint8_t *)window + 0x50u) ==
            (uintptr_t)&state->monitor_descriptor;
@@ -1060,7 +1063,7 @@ void *fx_z63_bl_menu_row_value(uint64_t window, uint32_t id, uint32_t widget) {
 
 void fx_z63_bl_menu_offset(uint32_t group, uint32_t offset) {
     FxZ63PortState *port = fx_z63_port_state();
-    if (port && fx_z63_item51_master(&port->item51) &&
+    if (port && fx_z63_fenestra_feature_allowed(port, "black_level") &&
         group == 3u && offset == 2u)
         offset = 1u;
     fx_z63_bl_stock_cs_offset(group, offset);
@@ -1068,7 +1071,8 @@ void fx_z63_bl_menu_offset(uint32_t group, uint32_t offset) {
 
 uint32_t fx_z63_bl_menu_addable(uint32_t code) {
     FxZ63PortState *port = fx_z63_port_state();
-    if (port && fx_z63_item51_master(&port->item51) && code == UINT32_C(0x4033))
+    if (port && fx_z63_fenestra_feature_allowed(port, "black_level") &&
+        code == UINT32_C(0x4033))
         return 0u;
     return fx_z63_bl_stock_addable(code);
 }
@@ -1660,13 +1664,16 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
                     return &state->nlonr_menu.page;
             }
             if (state->monitor_installed) {
+                int bl_allowed =
+                    fx_z63_fenestra_feature_allowed(state->owner, "black_level") != 0;
                 if (page == MONITOR_PAGE &&
-                    (state->monitor_feature_mask != 0u || state->bl_installed))
+                    (state->monitor_feature_mask != 0u ||
+                     (state->bl_installed && bl_allowed)))
                     return &state->monitor_page;
                 if (page == VA_OPTION_PAGE &&
                     fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist"))
                     return &state->va_menu.page;
-                if (page == BL_OPTION_PAGE && state->bl_installed)
+                if (page == BL_OPTION_PAGE && state->bl_installed && bl_allowed)
                     return &state->bl_menu.page;
             }
         }
@@ -1752,6 +1759,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_DEBUG_BRIDGE]    = {u"调试桥",         u"偵錯橋"},
         [Z63_FEATURE_PIXEL_SHIFT]     = {u"像素位移合成",   u"像素位移合成"},
         [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片工具扩展",   u"相片工具擴展"},
+        [Z63_FEATURE_BLACKLEVEL]      = {u"\u9ed1\u7535\u5e73\u95ea\u70c1\u4fee\u590d", u"\u9ed1\u96fb\u5e73\u9583\u720d\u4fee\u5fa9"},
     };
     if (id_code >= 1u && id_code < 32u && labels[id_code][li][0])
         return labels[id_code][li];

@@ -363,6 +363,19 @@ static uint32_t catalog_mask(int hidden)
     return mask;
 }
 
+static uint32_t catalog_default_mask(void)
+{
+    size_t count = 0u;
+    const z63_extension_desc_t *catalog = z63_feature_catalog(&count);
+    uint32_t mask = 0u;
+    for (size_t i = 0u; i < count && i < 32u; ++i) {
+        if ((catalog[i].flags & Z63_EXT_FLAG_DEFAULT_OFF) == 0u) {
+            mask |= UINT32_C(1) << i;
+        }
+    }
+    return mask;
+}
+
 static void test_catalog(void)
 {
     static const char *const expected[15] = {
@@ -430,6 +443,15 @@ static void test_catalog(void)
             assert(catalog[i].category == Z63_CATEGORY_SYSTEM);
             assert((catalog[i].flags & Z63_EXT_FLAG_UI_ROW) == 0u);
         }
+        if (catalog[i].id_code == Z63_FEATURE_BLACKLEVEL) {
+            assert(strcmp(catalog[i].id, "black_level") == 0);
+            assert(catalog[i].category == Z63_CATEGORY_VIDEO);
+            assert((catalog[i].flags & Z63_EXT_FLAG_UI_ROW) != 0u);
+            assert((catalog[i].flags & Z63_EXT_FLAG_DEFAULT_OFF) != 0u);
+            assert((catalog[i].flags & Z63_EXT_FLAG_HIDDEN) == 0u);
+            assert(catalog[i].native_page == 0x193u);
+            assert(catalog[i].row_id == 0x3487u);
+        }
     }
     int pixel_shift = 0;
     for (size_t i = 0u; i < count; ++i) {
@@ -460,7 +482,8 @@ static void test_catalog(void)
     static const char *const visible_ids[] = {
         "h265_quality", "ai_model_switch", "nraw_tier", "prores_ctrl",
         "zh_font", "raw_precapture", "item51.nlog_nr", "item51.log_type",
-        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools"
+        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools",
+        "black_level"
     };
     for (size_t k = 0u; k < sizeof(visible_ids) / sizeof(visible_ids[0]); ++k) {
         int found = 0;
@@ -472,8 +495,9 @@ static void test_catalog(void)
         }
         assert(found);
     }
-    assert(catalog_mask(0) == UINT32_C(0x13ec4e0));
+    assert(catalog_mask(0) == UINT32_C(0x033ec4e0));
     assert(catalog_mask(1) == UINT32_C(0xc13b1f));
+    assert(catalog_default_mask() == UINT32_C(0x01ffffff));
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
@@ -493,11 +517,11 @@ static void test_first_boot_and_gate(void)
     assert(h.opened_path[0] == 'A');
     assert(strcmp(h.opened_path, Z63_FENESTRA_FONT_PATH) == 0);
     assert(adapter.gate.count == Z63_FEATURE_CATALOG_COUNT);
-    const uint32_t all_mask =
-        (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
+    const uint32_t default_mask = catalog_default_mask();
     const uint32_t visible_mask = catalog_mask(0);
-    assert(adapter.gate.enabled_mask == all_mask);
-    assert(adapter.gate.armed_mask == visible_mask);
+    assert(default_mask == UINT32_C(0x01ffffff));
+    assert(adapter.gate.enabled_mask == default_mask);
+    assert(adapter.gate.armed_mask == (visible_mask & default_mask));
     assert(h.active_rows == 5 && h.visible_rows == 5);
     assert(host_has_active_row(&h, "h265_quality"));
     assert(host_has_active_row(&h, "ai_model_switch"));
@@ -511,9 +535,21 @@ static void test_first_boot_and_gate(void)
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "raw_quality"));
     assert(!z63_fenestra_adapter_feature_allowed(&adapter, "r3d_ne"));
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_RAW_QUALITY));
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_BLACKLEVEL));
+    assert(!z63_fenestra_adapter_feature_allowed(&adapter, "black_level"));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_RAW_QUALITY, 1) ==
            Z63_GATE_ERR_GATED);
-    assert(adapter.gate.enabled_mask == all_mask);
+    const uint32_t blacklevel = UINT32_C(1) << 25;
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_BLACKLEVEL, 1) == 0);
+    assert(z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_BLACKLEVEL));
+    assert(z63_fenestra_adapter_feature_allowed(&adapter, "black_level"));
+    assert(h.active_rows == 6 && h.visible_rows == 6);
+    assert(h.saved_mask == (default_mask | blacklevel));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_BLACKLEVEL, 0) == 0);
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_BLACKLEVEL));
+    assert(h.active_rows == 5 && h.visible_rows == 5);
+    assert(h.saved_mask == default_mask);
+    assert(adapter.gate.enabled_mask == default_mask);
 
     int h265_row = host_find_row(&h, "h265_quality");
     assert(h265_row >= 0);
@@ -540,7 +576,7 @@ static void test_first_boot_and_gate(void)
     assert(h.sizes_slot == (uint64_t)(uintptr_t)h.stock_sizes);
     assert(h.active_rows == 0 && h.visible_rows == 0);
     assert(h.saved_master == 0);
-    assert(h.saved_mask == all_mask);
+    assert(h.saved_mask == default_mask);
     int first_rollback = -1;
     int last_row_op = -1;
     for (int i = slice; i < h.log_count; ++i) {
@@ -634,7 +670,7 @@ static void test_feature_toggle_and_persistence(void)
     struct mock_host h;
     z63_fenestra_host_t host;
     z63_fenestra_adapter_t adapter;
-    const uint32_t all = (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
+    const uint32_t all = catalog_default_mask();
     const uint32_t h265 = UINT32_C(1) << (Z63_FEATURE_H265_QUALITY - 1u);
 
     init_mock(&h, &host);
@@ -667,7 +703,7 @@ static void test_feature_toggle_and_persistence(void)
     assert(adapter.gate.master_on == 1);
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_H265_QUALITY));
     assert(h2.active_rows == 4 && h2.visible_rows == 4);
-    assert(adapter.gate.armed_mask == (catalog_mask(0) & ~h265));
+    assert(adapter.gate.armed_mask == (catalog_mask(0) & all & ~h265));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_H265_QUALITY, 1) == 0);
     assert(z63_fenestra_adapter_feature_allowed(&adapter, "h265_quality"));
     assert(h2.saved_mask == all);
@@ -867,6 +903,23 @@ static void test_core_conflicts_and_failures(void)
     assert(z63_extension_gate_set_master(&gate, 0) == 0);
     assert(z63_extension_gate_set_feature(&gate, 1u, 1) == Z63_GATE_ERR_GATED);
     assert((gate.enabled_mask & 1u) == 0u);
+
+    memset(&m, 0, sizeof(m));
+    ops = core_ops(&m);
+    assert(z63_extension_gate_init(&gate, &ops, 1) == 0);
+    z63_extension_desc_t off = core_desc(7u, "off_by_default", 70);
+    off.flags |= Z63_EXT_FLAG_DEFAULT_OFF;
+    assert(z63_extension_gate_register(&gate, &off) == 0);
+    assert(z63_extension_gate_boot(&gate) == 0);
+    assert(gate.master_on == 1 && gate.enabled_mask == 0u);
+    assert(!z63_extension_gate_feature_enabled(&gate, 7u));
+    assert(!z63_extension_gate_feature_allowed(&gate, "off_by_default"));
+    assert(m.active_rows == 0 && m.visible_rows == 0);
+    assert(z63_extension_gate_set_feature(&gate, 7u, 1) == 0);
+    assert(gate.enabled_mask == 1u && m.active_rows == 1 && m.visible_rows == 1);
+    assert(z63_extension_gate_restore_factory(&gate) == 0);
+    assert(gate.master_on == 0 && gate.enabled_mask == 0u);
+    assert(m.active_rows == 0 && m.visible_rows == 0);
     printf("PASS core: conflict fail-closed, rollback continues, failed arm stays hidden\n");
 }
 

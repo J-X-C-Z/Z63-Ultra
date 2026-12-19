@@ -239,6 +239,9 @@ static int host_feature_rollback(void *ctx, const z63_extension_desc_t *desc)
         if (fx_z63_photo_tools_rollback(port) != FX_OK)
             return Z63_GATE_ERR_ROLLBACK;
         break;
+    case Z63_FEATURE_BLACKLEVEL:
+        atomic_store_explicit(&port->item51.blacklevel_stills, 0u, memory_order_release);
+        break;
     default:
         break;
     }
@@ -284,6 +287,9 @@ static int host_feature_reset(void *ctx, const z63_extension_desc_t *desc)
         break;
     case Z63_FEATURE_PHOTO_TOOLS:
         fx_z63_photo_tools_reset(port);
+        break;
+    case Z63_FEATURE_BLACKLEVEL:
+        atomic_store_explicit(&port->item51.blacklevel_stills, 0u, memory_order_release);
         break;
     default:
         break;
@@ -335,7 +341,7 @@ static int host_state_load(void *ctx, int *out_master_on,
         if (rec.crc32 != expected_crc)
             return Z63_GATE_ERR_STATE;
         *out_master_on = rec.master_on != 0u ? 1 : 0;
-        *out_enabled_mask = UINT32_MAX;
+        *out_enabled_mask = UINT32_C(0x01ffffff); /* Pre-blacklevel 25-slot mask. */
         return 1;
     }
     return Z63_GATE_ERR_STATE;

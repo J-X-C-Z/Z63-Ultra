@@ -708,7 +708,7 @@ int main(void) {
     assert(focus_page && focus_page != &g_setup_page);
     assert(system_page && system_page != &g_setup_page);
     assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 3u);
-    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 8u);
+    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 9u);
     assert(((FxNativeDescriptor *)(uintptr_t)focus_page->descriptor)->count == 2u);
     assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 3u);
     assert(category_row((FxNativeMenu *)photo_page, u"RAW 画质") == 0xffffffffu);
@@ -719,6 +719,8 @@ int main(void) {
     assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"WAV 快门声") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"调试桥") != 0xffffffffu);
+    assert(category_row((FxNativeMenu *)video_cat_page,
+                        u"\u9ed1\u7535\u5e73\u95ea\u70c1\u4fee\u590d") != 0xffffffffu);
     {
         FxNativeMenu *sys_menu = (FxNativeMenu *)system_page;
         uint32_t dbg_row = category_row(sys_menu, u"调试桥");
@@ -747,7 +749,7 @@ int main(void) {
     fx_z63_menu_text(1, 3286, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Fenestra 总开关: 开启"));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"状态: 已启用 12/12 · MiSans"));
+    assert(u16_eq(txt, u"状态: 已启用 12/13 · MiSans"));
     fx_z63_menu_text(1, 3288, &txt, &txt_bytes);
     assert(u16_eq(txt, u"恢复默认设置"));
     fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
@@ -897,6 +899,30 @@ int main(void) {
                                      desq, &owner, 2u, &cookie, 0, 0) == FX_OK);
     }
 
+    /* Black-level is opt-in: default off keeps the stock page and row hidden. */
+    assert(!fx_z63_fenestra_feature_allowed(&state1, "black_level"));
+    assert(fx_z63_menu_page(2u, 0x700cu) == 0);
+    FxNativePage *stock_custom = fx_z63_menu_page(2u, 0x193u);
+    assert(stock_custom != 0);
+    const FxNativeDescriptor *off_desc =
+        (const FxNativeDescriptor *)(uintptr_t)stock_custom->descriptor;
+    assert(memcmp((const void *)(uintptr_t)(off_desc->rows +
+                   (uintptr_t)(29u * sizeof(FxNativeRow))),
+                  &g_monitor_rows[29], sizeof(FxNativeRow)) == 0);
+    assert(((const uintptr_t *)(uintptr_t)off_desc->events)[29] ==
+           (uintptr_t)g_monitor_row29);
+    g_row_state_calls = 0u;
+    assert(fx_z63_bl_menu_row_show((uint64_t)(uintptr_t)stock_custom, 29u, 1u) == 0u);
+    assert(g_row_state_calls == 1u && g_row_state_last == 1u);
+    g_offset_calls = 0u;
+    fx_z63_bl_menu_offset(3u, 2u);
+    assert(g_offset_calls == 1u && g_offset_value == 2u);
+    uint32_t bl_cat_row = category_row((FxNativeMenu *)video_cat_page,
+                                       u"\u9ed1\u7535\u5e73\u95ea\u70c1\u4fee\u590d");
+    assert(bl_cat_row != 0xffffffffu);
+    assert(row_select_cb((FxNativeMenu *)video_cat_page, bl_cat_row)(0) == 1u);
+    assert(fx_z63_fenestra_feature_allowed(&state1, "black_level") == 1);
+
     /* Black-level stills switch lives in native Custom Settings > Shooting/display. */
     FxNativePage *custom = fx_z63_menu_page(2u, 0x193u);
     assert(custom != 0 && custom != &g_monitor_page);
@@ -956,6 +982,24 @@ int main(void) {
     assert(fx_z63_bl_menu_addable(0x4033u) == 0u && g_addable_calls == 0u);
     assert(fx_z63_bl_menu_addable(0x4034u) == 1u && g_addable_calls == 1u);
     assert(g_addable_code == 0x4034u);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_BLACKLEVEL, 0) ==
+           Z63_GATE_OK);
+    assert(fx_z63_item51_blacklevel_stills(&state1) == 0u);
+    assert(fx_z63_bl_menu_row_show((uint64_t)(uintptr_t)stock_custom, 29u, 1u) == 0u);
+    assert(g_row_state_last == 1u);
+    FxNativePage *off_again = fx_z63_menu_page(2u, 0x193u);
+    assert(off_again != 0);
+    const FxNativeDescriptor *off_again_desc =
+        (const FxNativeDescriptor *)(uintptr_t)off_again->descriptor;
+    assert(memcmp((const void *)(uintptr_t)(off_again_desc->rows +
+                   (uintptr_t)(29u * sizeof(FxNativeRow))),
+                  &g_monitor_rows[29], sizeof(FxNativeRow)) == 0);
+    assert(((const uintptr_t *)(uintptr_t)off_again_desc->events)[29] ==
+           (uintptr_t)g_monitor_row29);
+    assert(fx_z63_menu_page(2u, 0x700cu) == 0);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_BLACKLEVEL, 1) ==
+           Z63_GATE_OK);
+    assert(fx_z63_fenestra_feature_allowed(&state1, "black_level") == 1);
 
     assert(fx_z63_fenestra_feature_allowed(&state1, "nraw_tier") == 1);
     FxServiceRequest asset_req = {.operation = FX_RESOURCE_CALL, .arg = {0u, 0u, Z63_ASSETS_GET, Z63_ASSETS_FONT}};
@@ -1183,6 +1227,10 @@ int main(void) {
     assert(fx_z63_fenestra_feature_allowed(&legacy, "nraw_tier") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "desqueeze") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "debug_bridge") == 1);
+    assert(fx_z63_fenestra_feature_allowed(&legacy, "black_level") == 0);
+    assert(fx_z63_fenestra_gate_set_feature(&legacy, Z63_FEATURE_BLACKLEVEL, 1) ==
+           Z63_GATE_OK);
+    assert(fx_z63_fenestra_feature_allowed(&legacy, "black_level") == 1);
     assert(g_gate_cfg_len == 20u && memcmp(g_gate_cfg, "FXGT2\0\0", 8u) == 0);
 
     /* 7. Persistence save/readback host negative cases and normal round trip. */
@@ -1208,6 +1256,7 @@ int main(void) {
     memcpy(&saved_crc, g_gate_cfg + 16u, sizeof(saved_crc));
     assert(saved_master == 1u);
     assert(saved_mask == state4.fenestra_adapter.gate.enabled_mask);
+    assert((saved_mask & UINT32_C(0x02000000)) == 0u);
     assert(saved_crc == fixture_crc32(g_gate_cfg, 16u));
 
     fx_z63_menu_install(&state4);
@@ -1266,6 +1315,11 @@ int main(void) {
     assert(saved_crc == fixture_crc32(g_gate_cfg, 16u));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
     assert(!u16_eq(txt, u"状态: 保存失败"));
+
+    assert(fx_z63_fenestra_gate_set_feature(&state4, Z63_FEATURE_BLACKLEVEL, 1) ==
+           Z63_GATE_OK);
+    memcpy(&saved_mask, g_gate_cfg + 12u, sizeof(saved_mask));
+    assert((saved_mask & UINT32_C(0x02000000)) != 0u);
 
     printf("ALL C2.01 PORT FENESTRA GATE INTEGRATION TESTS PASSED!\n");
     return 0;
