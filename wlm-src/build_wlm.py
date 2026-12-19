@@ -45,7 +45,10 @@ def build_one(fenestra_sdk: Path, python: str, out_dir: Path, spec: dict) -> dic
         manifest = work / f"{spec['id']}.manifest.json"
         shutil.copy2(wlm, out_dir / wlm.name)
         if manifest.exists():
-            shutil.copy2(manifest, out_dir / manifest.name)
+            doc = json.loads(manifest.read_text(encoding="utf-8"))
+            if spec.get("switch"):
+                doc["switch"] = spec["switch"]
+            (out_dir / manifest.name).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         data = json.loads((work / "module.json").read_text(encoding="utf-8"))
     return {
         "id": spec["id"],
@@ -70,6 +73,7 @@ def main() -> int:
     specs = [{
         "id": pid, "source": HERE / f"{pid}.c", "required": "0x370000",
         "includes": (HERE,),
+        "switch": {"id": pid, "name_zh": pid, "description": "Fenestra extension", "default": False, "group": "general"},
     } for pid in BCLASS]
     specs += [
         {
@@ -91,6 +95,7 @@ def main() -> int:
                          sdk / "src" / "hud.c"),
             "feature_id": "org.fenestra.composition_guide",
             "provides": ("fenestra.compose.guide.v1",),
+            "switch": {"id": "compose", "name_zh": "构图辅助", "description": "显示构图参考线", "default": False, "group": "photo"},
         },
     ]
     results = []
