@@ -213,6 +213,7 @@ extern int fx_card_port_boot_aborted(void);
 extern FxNativePage *fx_z63_page_original(uint32_t, uint32_t);
 extern void fx_z63_text_original(int32_t, int32_t, const uint16_t **, uint32_t *);
 extern int fx_z63_font_original(int32_t, int32_t);
+extern uint32_t fx_z63_video_native_get(uint32_t, uint32_t *);
 extern uint64_t fx_z63_navigate_original(uint32_t);
 extern uint64_t fx_z63_bl_stock_row_state(uint64_t, uint32_t, uint32_t);
 extern void *fx_z63_bl_stock_row_value(uint64_t, uint32_t, uint32_t);
@@ -393,6 +394,29 @@ static int video_pair(uint32_t key, uint32_t type, uint32_t tone) {
     return (result & 1u) && video_get(keys[0]) == type && video_get(key) == tone;
 }
 
+static void video_notify(uint32_t prior, uint32_t type) {
+    if (prior != type) {
+        VIDEO_FN(0x403e5e70u, void (*)(uint32_t))(0x16du);
+        VIDEO_FN(0x40403ad0u, void (*)(uintptr_t, uint32_t, uint32_t))(0x40403a6cu, 3u, 7u);
+        VIDEO_FN(0x403fba54u, void (*)(uint32_t))(0x1388u);
+        VIDEO_FN(0x403e6ea8u, void (*)(void))();
+    }
+}
+
+static void video_confirm(FxNativePage **nav) {
+    FxZ63Menu *s = menu_state();
+    if (!s || !nav || *nav != &s->files.page || s->video_fault || !video_grades(s->owner) ||
+        atomic_load(&s->owner->record.requested) || atomic_load(&s->owner->record.bound) ||
+        fx_z63_item51_record_busy()) return;
+    uint32_t row = fx_native_page_row_index(*nav);
+    if (row >= s->files.desc.count) return;
+    int grade = video_grade(s->files.rows[row].word[6]);
+    uint32_t prior = video_get(FX_Z63_PRO_RES_FILE_TYPE_KEY);
+    if (grade >= 0 && prior >= 1u && prior <= 6u &&
+        fx_z63_prores_apply(s->owner, (uint32_t)grade, 0u, 1) == FX_OK)
+        video_notify(prior, FX_Z63_PRO_RES_TYPE);
+}
+
 static void video_pick(FxNativePage **nav) {
     FxZ63Menu *s = menu_state();
     if (!s || !nav || *nav != &s->tones.page || s->video_fault ||
@@ -424,12 +448,7 @@ static void video_pick(FxNativePage **nav) {
         if (old != log && fx_z63_item51_apply_log_type(s->owner, old)) s->video_fault = 1u;
         return;
     }
-    if (prior != type) {
-        VIDEO_FN(0x403e5e70u, void (*)(uint32_t))(0x16du);
-        VIDEO_FN(0x40403ad0u, void (*)(uintptr_t, uint32_t, uint32_t))(0x40403a6cu, 3u, 7u);
-        VIDEO_FN(0x403fba54u, void (*)(uint32_t))(0x1388u);
-        VIDEO_FN(0x403e6ea8u, void (*)(void))();
-    }
+    video_notify(prior, type);
 }
 #undef VIDEO_FN
 #endif
@@ -903,6 +922,17 @@ static uint32_t log_current(const FxZ63Menu *state) {
     return type < FX_Z63_LOG_COUNT ? type : FX_Z63_LOG_NLOG;
 }
 
+/* Stock 0x30fc/0x30ff are the ProRes/H.265 N-Log value labels. */
+static uint32_t log_label_type(const FxZ63PortState *owner, int32_t id) {
+    if (!owner || (id != 0x30fc && id != 0x30ff)) return FX_Z63_LOG_COUNT;
+    uint32_t type = 0u, tone = 0u;
+    uint32_t key = id == 0x30fc ? FX_Z63_PRO_RES_TONE_KEY : FX_Z63_NLOG_NR_TONE_H265;
+    if (!fx_z63_item51_log_type(owner, &type) || type == FX_Z63_LOG_NLOG ||
+        type >= FX_Z63_LOG_COUNT) return FX_Z63_LOG_COUNT;
+    return fx_z63_video_native_get(key, &tone) == 1u && tone == 2u
+        ? type : FX_Z63_LOG_COUNT;
+}
+
 static uint32_t va_current(const FxZ63Menu *state) {
     uint32_t enabled = FX_Z63_VIEW_ASSIST_OFF;
     (void)fx_z63_item51_view_assist(state->owner, &enabled);
@@ -1317,7 +1347,8 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         const FxNativePage *ft = fx_z63_page_original(2u, VIDEO_FILE);
         const FxNativePage *tn = fx_z63_page_original(2u, VIDEO_TONE);
         if (video_original(ft, 0) && video_original(tn, 1)) {
-            video_build(&state->files, ft, (uintptr_t)video_file_entry, 0, PRORES_OPT_TEXT);
+            video_build(&state->files, ft, (uintptr_t)video_file_entry,
+                        (uintptr_t)video_confirm, PRORES_OPT_TEXT);
             video_build(&state->tones, tn, (uintptr_t)video_tone_entry, (uintptr_t)video_pick, LOG_OPT_TEXT);
             video_bind_moves(&state->files, 0, (uintptr_t)video_move);
             video_bind_moves(&state->tones, 1, (uintptr_t)video_move);
@@ -2187,6 +2218,14 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 break;
             }
         }
+        uint32_t length = 0u;
+        while ((*text)[length]) ++length;
+        *bytes = length * (uint32_t)sizeof(uint16_t);
+        return;
+    }
+    uint32_t log = log_label_type(state ? state->owner : 0, id);
+    if (log < FX_Z63_LOG_COUNT) {
+        *text = log_choice[log][1];
         uint32_t length = 0u;
         while ((*text)[length]) ++length;
         *bytes = length * (uint32_t)sizeof(uint16_t);

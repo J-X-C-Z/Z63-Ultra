@@ -12,7 +12,7 @@ typedef struct {
     uint64_t tail[2];
     FxNativeRow rows[13];
     uintptr_t events[13], callbacks[5];
-    FxNativeEvent actions[16], stock[2][16];
+    FxNativeEvent actions[16], stock[13][16];
 } VideoList;
 
 static inline uint32_t video_hash(const void *data, size_t n) {
@@ -54,11 +54,8 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
     for (unsigned i = 0; i < 16; i++) {
         FxNativeEvent *e = &v->actions[i];
         if (tone && e->callback == 0x40590fc0u) e->callback = pick;
-        /* Nikon's direct-confirm fallback is H.265 8-bit for unknown IDs. */
-        if (!tone && (e->event == 0x2b8u || e->event == 0x2dbu)) {
-            e->callback = 0x403c2c5cu;
-            e->next = VIDEO_TONE;
-        }
+        /* Preserve stock direct-confirm exit 0x713 for every file row. */
+        if (!tone && (e->event == 0x2b8u || e->event == 0x2dbu)) e->callback = pick;
     }
     for (unsigned i = 0; i < d->count; i++) {
         unsigned j = !tone && i > donor ? i + 3u : i;
@@ -77,23 +74,27 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
     v->desc.count = 13u;
 }
 
-/* All file rows can lead into an added grade. Keep their distinct confirm
- * behaviour while intercepting movement on both sides of the new rows. */
+static inline void video_rebind_moves(FxNativeEvent *ev, int tone, uintptr_t move) {
+    for (unsigned i = 0; i < 16; ++i) {
+        if (ev[i].callback == (tone ? 0x40590d74u : 0x40590464u) ||
+            ev[i].callback == (tone ? 0x40590f50u : 0x405904fcu)) ev[i].callback = move;
+    }
+}
+
+/* Keep every stock file row's private event table; only rebind movement. */
 static inline void video_bind_moves(VideoList *v, int tone, uintptr_t move) {
     if (!tone) {
-        memcpy(v->stock[0], (void *)v->events[0], sizeof(v->actions));
-        memcpy(v->stock[1], (void *)v->events[9], sizeof(v->actions));
-        for (unsigned i = 0; i < 13; ++i)
-            if (v->events[i] != (uintptr_t)v->actions)
-                v->events[i] = (uintptr_t)v->stock[i >= 9u];
-    }
-    for (unsigned j = 0; j < (tone ? 1u : 3u); ++j) {
-        FxNativeEvent *ev = j ? v->stock[j - 1u] : v->actions;
-        for (unsigned i = 0; i < 16; ++i) {
-            if (ev[i].callback == (tone ? 0x40590d74u : 0x40590464u) ||
-                ev[i].callback == (tone ? 0x40590f50u : 0x405904fcu)) ev[i].callback = move;
+        for (unsigned i = 0; i < 13; ++i) {
+            if (v->events[i] == (uintptr_t)v->actions) continue;
+            memcpy(v->stock[i], (void *)v->events[i], sizeof(v->actions));
+            v->events[i] = (uintptr_t)v->stock[i];
         }
     }
+    video_rebind_moves(v->actions, tone, move);
+    if (!tone)
+        for (unsigned i = 0; i < 13; ++i)
+            if (v->events[i] != (uintptr_t)v->actions)
+                video_rebind_moves(v->stock[i], tone, move);
 }
 
 static inline unsigned video_help_id(uint32_t id, unsigned base) {

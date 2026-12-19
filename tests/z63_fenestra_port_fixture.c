@@ -91,6 +91,7 @@ static z63_assets_backend_t g_backend;
 static uint32_t g_log_words[4];
 static uint32_t g_prores_restore_calls;
 static uint32_t g_video_settings[2];
+static uint32_t g_tone_prores, g_tone_h265;
 uint8_t fx_test_z63_va_index;
 uint32_t fx_test_z63_va_variant;
 uint8_t fx_test_z63_va_cache_byte;
@@ -129,6 +130,8 @@ uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *out) {
     if (!out) return 0u;
     if (key == FX_Z63_NLOG_NR_LEVEL_KEY) { *out = g_video_settings[0]; return 1u; }
     if (key == FX_Z63_VIEW_ASSIST_KEY) { *out = g_video_settings[1]; return 1u; }
+    if (key == FX_Z63_PRO_RES_TONE_KEY) { *out = g_tone_prores; return 1u; }
+    if (key == FX_Z63_NLOG_NR_TONE_H265) { *out = g_tone_h265; return 1u; }
     return 0u;
 }
 uint32_t fx_z63_video_native_set(uint32_t key, uint32_t value) {
@@ -605,7 +608,7 @@ static void native_video_test(void) {
     ev[9] = (FxNativeEvent){0x2cc, 0x403c2c5c, 0x403c2d14, 0x117};
     ev[11] = (FxNativeEvent){0x2db, 0x40590708, 0, 0x713};
     ev[15].event = 0x3f2;
-    video_build(&v, &p, 100, 0, 3303);
+    video_build(&v, &p, 100, 102, 3303);
     assert(v.desc.count == 13 && v.tail[1] == 2 && v.callbacks[0] == 100 && v.callbacks[4] == 5);
     assert(v.rows[5].word[0] == 3305 && v.rows[7].word[6] == 104);
     for (unsigned i = 4; i <= 6; i++) {
@@ -613,15 +616,15 @@ static void native_video_test(void) {
         assert(v.events[i] == (uintptr_t)v.actions);
     }
     for (unsigned i = 0; i < 13; i++) assert(v.rows[i].word[6] != 11837u);
-    assert(v.actions[6].callback == 0x403c2c5c && v.actions[6].next == 0x117);
-    assert(v.actions[11].callback == 0x403c2c5c && v.actions[11].next == 0x117);
+    assert(v.actions[6].callback == 102 && v.actions[6].next == 0x713);
+    assert(v.actions[11].callback == 102 && v.actions[11].next == 0x713);
     assert(v.actions[9].condition == 0x403c2d14 && v.actions[15].event == 0x3f2);
     assert(ev[6].next == 0x713 && cb[0] == 1 && stock.d.count == 10);
     video_bind_moves(&v, 0, 123);
     for (unsigned i = 0; i < 13; ++i) {
         const FxNativeEvent *e = (const FxNativeEvent *)v.events[i];
         assert(e[2].callback == 123 && e[12].callback == 123);
-        assert(e[6].next == ((i >= 3 && i <= 6) ? 0x117u : 0x713u));
+        assert(e[6].next == 0x713u);
         assert(video_help_id(v.rows[i].word[6], 3469) == ((i >= 4 && i <= 6) ? 3465u+i : 0u));
     }
     assert(ev[2].callback == 0x40590464 && !video_help_id(PR_HQ, 3469));
@@ -645,8 +648,63 @@ static void native_video_test(void) {
     assert(!video_admit(0x3184, 9, 1, 1, 0) && !video_admit(11837, 4, 1, 1, 0));
 }
 
+static void native_video_tables_test(void) {
+    struct { FxNativeDescriptor d; uint64_t tail[2]; } stock = {0};
+    FxNativeRow rows[10] = {0};
+    FxNativeEvent tables[10][16] = {{{0}}};
+    uintptr_t events[10], cb[5] = {1, 2, 3, 4, 5};
+    FxNativePage p = {.identity = 0x1160002u, .descriptor = (uintptr_t)&stock.d,
+                      .callbacks = (uintptr_t)cb};
+    VideoList v = {0};
+    stock.d.rows = (uintptr_t)rows;
+    stock.d.events = (uintptr_t)events;
+    stock.d.count = 10;
+    for (uint32_t i = 0; i < 10u; i++) {
+        events[i] = (uintptr_t)tables[i];
+        rows[i].word[6] = 100u + i;
+        tables[i][2] = (FxNativeEvent){0x2b0, 0x40590464, 0, 0x700u + i};
+        tables[i][12] = (FxNativeEvent){0x335, 0x405904fc, 0, 0x710u + i};
+        tables[i][6] = i == 3u
+            ? (FxNativeEvent){0x2b8, 0x40590708, 0, 0x713}
+            : (FxNativeEvent){0x2b8, 0x40590600u + i, 0, 0x800u + i};
+        tables[i][11] = i == 3u
+            ? (FxNativeEvent){0x2db, 0x40590708, 0, 0x713}
+            : (FxNativeEvent){0x2db, 0x40590700u + i, 0, 0x900u + i};
+    }
+    video_build(&v, &p, 100, 102, 3303);
+    video_bind_moves(&v, 0, 123);
+    for (unsigned i = 0; i < 10u; i++) {
+        unsigned j = i > 3u ? i + 3u : i;
+        const FxNativeEvent *e = (const FxNativeEvent *)v.events[j];
+        assert(e[2].callback == 123 && e[12].callback == 123);
+        if (i == 3u) {
+            assert(v.events[j] == (uintptr_t)v.actions);
+            assert(e[6].callback == 102 && e[6].next == 0x713);
+            assert(e[11].callback == 102 && e[11].next == 0x713);
+        } else {
+            assert(v.events[j] == (uintptr_t)v.stock[j]);
+            assert(e[6].callback == 0x40590600u + i && e[6].next == 0x800u + i);
+            assert(e[11].callback == 0x40590700u + i && e[11].next == 0x900u + i);
+        }
+    }
+    for (unsigned j = 4u; j <= 6u; j++) {
+        const FxNativeEvent *e = (const FxNativeEvent *)v.events[j];
+        assert(v.events[j] == (uintptr_t)v.actions);
+        assert(e[6].callback == 102 && e[6].next == 0x713);
+        assert(e[11].callback == 102 && e[11].next == 0x713);
+    }
+    for (unsigned j = 0; j < 13u; j++)
+        for (unsigned k = j + 1u; k < 13u; k++)
+            if (v.events[j] != (uintptr_t)v.actions && v.events[k] != (uintptr_t)v.actions)
+                assert(v.events[j] != v.events[k]);
+    assert(tables[0][2].callback == 0x40590464 &&
+           tables[9][6].callback == 0x40590609u &&
+           tables[9][11].callback == 0x40590709u);
+}
+
 int main(void) {
     native_video_test();
+    native_video_tables_test();
     init_stock_menu_fixture();
     FxZ63PortState state1;
     memset(&state1, 0, sizeof(state1));
@@ -804,6 +862,39 @@ int main(void) {
     assert(u16_eq(txt, u"ProRes 422 LT"));
     fx_z63_menu_text(1, 3344, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Log3G10"));
+    g_tone_prores = g_tone_h265 = 2u;
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"Log3G10"));
+    assert(fx_z63_menu_font(1, 0x30fc) == Z63_FONT_FID_ZH_CN);
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"Log3G10"));
+    assert(fx_z63_menu_font(1, 0x30ff) == Z63_FONT_FID_ZH_CN);
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_SLOG3));
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"S-Log3"));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"S-Log3"));
+    g_tone_prores = 0u;
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    assert(fx_z63_menu_font(1, 0x30fc) == Z63_FONT_FID_ZH_CN);
+    atomic_store(&state1.font_active, 0u);
+    assert(fx_z63_menu_font(1, 0x30fc) == 1);
+    atomic_store(&state1.font_active, 1u);
+    g_tone_prores = 2u;
+    g_tone_h265 = 1u;
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    g_tone_h265 = 2u;
+    atomic_store(&state1.item51.master, FX_Z63_MASTER_OFF);
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    atomic_store(&state1.item51.master, FX_Z63_MASTER_ON);
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_NLOG));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_LOG3G10));
+    g_tone_prores = g_tone_h265 = 0u;
     FxNativePage *h265_opt_page = fx_z63_menu_page(2u, 0x7004u);
     assert(h265_opt_page != 0);
     fx_z63_menu_text(1, 3298, &txt, &txt_bytes);
