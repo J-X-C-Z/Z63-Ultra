@@ -224,13 +224,6 @@ MOVIE_TRACE_FLAGS = (
     '--defsym=fx_z63_movie_stock_flush=0x402e6318',
 )
 
-# e-VR msg10 gyro hook. The site is the stock `b 0x41025488` that follows the
-# 6-axis copy with x19 = evr_obj; the gate calls the hook with x19 and jumps to
-# the address it returns (the stock continuation when capture is off).
-GYRO_ROUTES = (
-    (0x41025464, 0x14000009, 0, 'fx_z63_gyro_evr_gate'),
-)
-
 H265_SITES = (
     (0x402fbfcc, 0x4163b5c0, 0, 'fx_z63_h265_selector_gate'),
     (0x402ff284, 0x402ffa48, 1, 'fx_z63_h265_rate_gate'),
@@ -646,27 +639,6 @@ def movie_trace_routes(original):
     return routes
 
 
-def gyro_routes(original):
-    code, routes = [], []
-    for site, before, _link, _gate in GYRO_ROUTES:
-        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
-            raise ValueError(f'Z6III C2.01 e-VR msg10 preimage differs at {site:#x}')
-        code.extend((
-            '.p2align 2', '.global z63_gyro_evr_gate', '.type z63_gyro_evr_gate,%function',
-            'z63_gyro_evr_gate:',
-            'str x30, [sp, #-16]!',
-            'mov x0, x19',
-            'bl fx_z63_gyro_evr_hook',
-            'ldr x30, [sp], #16',
-            'br x0',
-            '.size z63_gyro_evr_gate,.-z63_gyro_evr_gate',
-        ))
-        # Install-time routing is unsafe before the e-VR task is initialized.
-        # The runtime sidecar remains fail-closed and can use this gate later.
-        routes.append((site, before, 0, 'z63_gyro_evr_gate', False))
-    return code, routes
-
-
 def desqueeze_routes():
     words = {name: (site, before, link) for name, site, before, _target, link in ITEM51_SITES}
     routes = []
@@ -857,8 +829,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(LOG_DISPLAY_FLAGS)
     routes.extend(movie_trace_routes(original))
     flags.extend(MOVIE_TRACE_FLAGS)
-    gyro_code, gyro_route_words = gyro_routes(original)
-    routes.extend(gyro_route_words)
+    # Leave e-VR msg10 stock until a post-admission installer exists.
     routes.extend(nraw_routes(original))
     flags.extend(NRAW_FLAGS)
     routes.extend(photo_enhance_routes(original))
@@ -969,7 +940,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         '.section .text.z63_port_gate,"ax",%progbits',
         *gate('port', dispatch, 'fx_z63_bootstrap_dispatch'),
         *stub_code, *menu_code, *ptp_code, *nvm_code, *photo_code, *sdr_code,
-        *pc_code, *gyro_code, *wrappers,
+        *pc_code, *wrappers,
         '.section .data.rel.ro.card_port_routes,"aw",%progbits', '.p2align 3',
         '.global fx_card_port_routes', 'fx_card_port_routes:',
         *route_rows, '',
