@@ -1,6 +1,7 @@
 #include "imenu.h"
 #include "item51.h"
 #include "port.h"
+#include "fenestra_gate.h"
 
 extern uint32_t fx_z63_menu_file_type(void);
 
@@ -56,6 +57,7 @@ static void im_st64(uintptr_t address, uint64_t value) {
 
 static int im_enabled(const FxZ63PortState *port) {
     return port && port->item51.imenu_ready && fx_z63_item51_master(&port->item51) &&
+           fx_z63_fenestra_feature_allowed(port, "nraw_opengate") &&
            fx_z63_menu_file_type() == 6u;
 }
 

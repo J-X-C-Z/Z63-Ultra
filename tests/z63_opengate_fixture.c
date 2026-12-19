@@ -11,6 +11,11 @@ static uint32_t file_type = 6u;
 static int allow_row, map_called, row_state_called;
 static uint32_t got_row_state, got_cursor_id;
 
+static int gate_feature(const z63_fenestra_adapter_t *adapter, const char *feature) {
+    (void)adapter;
+    return strcmp(feature, "nraw_opengate") != 0;
+}
+
 FxZ63PortState *fx_z63_port_state(void) { return &host_port; }
 FxZ63RecordSession *fx_z63_record_session_state(void) { return 0; }
 uint32_t fx_z63_menu_file_type(void) { return file_type; }
@@ -180,6 +185,12 @@ static void test_frame_adapters(void) {
     uint32_t kind = 0u, rate = 0u;
     assert(fx_z63_item51_opengate(&host_port, 6u, &kind, &rate) &&
            kind == 6u && rate == 6u);
+
+    host_port.fenestra_allowed_fn = gate_feature;
+    atomic_store_explicit(&host_port.fenestra_gate_enforced, 1u, memory_order_release);
+    assert(!fx_z63_item51_opengate_row_allowed(&host_port, 6u, 0x3192u));
+    assert(!fx_z63_item51_choose_opengate_row(&host_port, 6u, 0x3192u));
+    atomic_store_explicit(&host_port.fenestra_gate_enforced, 0u, memory_order_release);
 }
 
 int main(void) {

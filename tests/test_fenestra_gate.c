@@ -473,7 +473,7 @@ static void test_catalog(void)
         assert(found);
     }
     assert(catalog_mask(0) == UINT32_C(0x13ec4e0));
-    assert(catalog_mask(1) == UINT32_C(0xc13b1f));
+    assert(catalog_mask(1) == UINT32_C(0x2c13b1f));
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
