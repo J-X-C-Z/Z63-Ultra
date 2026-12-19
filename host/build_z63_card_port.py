@@ -215,12 +215,18 @@ PC_TARGETS = {
     'pc.keep': 'fx_z63_pc_keep_gate',
     'pc.restore': 'fx_z63_pc_restore_gate',
     'pc.fill': 'fx_z63_pc_fill',
+    'pc.qmenu_icon_read': 'fx_z63_pc_quality_read',
+    'pc.view_q_read_a': 'fx_z63_pc_quality_read',
+    'pc.view_q_read_b': 'fx_z63_pc_quality_read',
+    'pc.ui_batch_get': 'fx_z63_pc_quality_batch',
 }
 PC_FLAGS = (
     '--defsym=fx_z63_pc_stock_mark=0x40f703d4',
     '--defsym=fx_z63_pc_stock_free=0x41045c14',
     '--defsym=fx_z63_pc_stock_now=0x40c7a5f0',
     '--defsym=fx_z63_pc_stock_fill=0x40e91e44',
+    '--defsym=fx_z63_pc_stock_setting_get=0x403ffcd0',
+    '--defsym=fx_z63_pc_stock_batch_get=0x406d9b90',
 )
 PC_ENTRY_GATES = {
     'pc.hsfc_entry': ('pc_hsfc', 'fx_z63_pc_hsfc'),

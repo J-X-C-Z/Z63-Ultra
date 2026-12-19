@@ -2249,8 +2249,8 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         },
     };
     static const uint16_t prores_choice[4][32] = {
-        u"ProRes 422 HQ 10-bit (MOV)", u"ProRes 422 10-bit (MOV)",
-        u"ProRes 422 LT 10-bit (MOV)", u"ProRes 422 Proxy 10-bit (MOV)",
+        u"ProRes 422 HQ 10位 (MOV)", u"ProRes 422 10位 (MOV)",
+        u"ProRes 422 LT 10位 (MOV)", u"ProRes 422 Proxy 10位 (MOV)",
     };
     static const uint32_t nraw_option_tier[4] = {
         FX_Z63_NRAW_HIGH, FX_Z63_NRAW_FINE, FX_Z63_NRAW_NORMAL, FX_Z63_NRAW_BASIC,
@@ -2321,7 +2321,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             {u"✓ 50%", u"50%"}, {u"✓ 25%", u"25%"},
         };
         static const uint16_t lut_kind_choice[2][2][24] = {
-            {u"✓ 创意 LUT（解码后）", u"创意 LUT（解码后）"},
+            {u"✓ 创意 LUT (解码后)", u"创意 LUT (解码后)"},
             {u"✓ Log 直通 LUT", u"Log 直通 LUT"},
         };
         static const uint16_t lut_mode_choice[4][2][16] = {
