@@ -195,10 +195,9 @@ class Z63FenestraGateTests(unittest.TestCase):
                          for suffix in (": 关闭", ": 關閉")]
         checked = rows + helps + main_help
 
-        hif = Path(os.environ.get(
-            "FENESTRA_Z63_R5_HIF",
-            ROOT.parent / "brant" / "out" / "brant-r5.hif",
-        ))
+        hif = Path(os.environ.get("FENESTRA_W1_HIF") or
+                   os.environ.get("FENESTRA_Z63_R5_HIF") or
+                   ROOT.parent / "brant" / "out" / "brant-r5.hif")
         if hif.is_file():
             from check_zh_ui import hif_codepoints
             cmap = hif_codepoints(hif.read_bytes())

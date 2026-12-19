@@ -28,7 +28,7 @@ PRO_RES_LABELS = (
 
 def find_hif():
     candidates = []
-    env = os.environ.get("FENESTRA_Z63_HIF")
+    env = os.environ.get("FENESTRA_W1_HIF") or os.environ.get("FENESTRA_Z63_HIF")
     if env:
         candidates.append(Path(env))
     candidates.extend((
@@ -55,6 +55,9 @@ class ProResUiTimeTests(unittest.TestCase):
         data = hif_path.read_bytes()
         codepoints = hif_codepoints(data)
         advances = hif_advances(data)
+        self.assertIn(ord("烧"), codepoints, str(hif_path))
+        for cp in range(32, 127):
+            self.assertEqual(advances.get(cp), 1024, f"{hif_path} U+{cp:04X}")
         for label in labels:
             missing = sorted({ch for ch in label if ord(ch) not in codepoints})
             self.assertEqual(missing, [], f"{hif_path} missing {label!r}: {missing}")
