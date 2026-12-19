@@ -79,6 +79,7 @@ def main() -> int:
         {
             "id": "battery_guard", "source": HERE / "battery_guard" / "module.c",
             "required": "0x370000",
+            "switch": {"id": "battery_guard", "name_zh": "电池保护", "description": "电池状态保护", "default": False, "group": "system"},
         },
         {
             "id": "cfgmenu", "source": HERE / "cfgmenu" / "module.c",
@@ -86,6 +87,7 @@ def main() -> int:
             "includes": (HERE / "cfgmenu",),
             "supports": (HERE / "cfgmenu" / "config_codec.c",
                          HERE / "cfgmenu" / "gcsv_codec.c"),
+            "switch": {"id": "cfgmenu", "name_zh": "配置菜单", "description": "查看扩展配置", "default": False, "group": "system"},
         },
         {
             "id": "compose", "source": HERE / "compose" / "module.c",

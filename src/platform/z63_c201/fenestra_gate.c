@@ -27,6 +27,7 @@ extern void fx_z63_prores_master_off(FxZ63PortState *) __attribute__((weak));
 extern uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value);
 
 #define GATE_CFG_PATH FX_Z63_CONFIG_DIR "\\GATE.CFG"
+#define MODULES_CFG_PATH FX_Z63_CONFIG_DIR "\\MODULES.CFG"
 #define GATE_CFG_MAGIC "FXGT2\0\0"
 #define GATE_CFG_MAGIC_V1 "FXGT1\0\0"
 
@@ -389,6 +390,37 @@ static int host_state_load(void *ctx, int *out_master_on,
         return Z63_GATE_ERR_INVALID;
     if (fx_card_port_boot_aborted() || !fx_card_port_card_mounted())
         return Z63_GATE_ERR_STATE;
+    /* V4 module switches are keyed by manifest id. Read this catalog before
+     * falling back to the legacy bitmask file. */
+    int32_t mfd = fx_card_boot_open(0, MODULES_CFG_PATH, FX_TEXT_READ);
+    if (mfd >= 0) {
+        char text[2049]; uint32_t total = 0u;
+        while (total + 1u < sizeof(text)) {
+            uint32_t chunk = 0u;
+            uint32_t rc = fx_card_boot_read_native(0, mfd, text + total,
+                                                   (uint32_t)sizeof(text) - total - 1u, &chunk);
+            if (rc != 0u || chunk == 0u) break;
+            total += chunk;
+        }
+        (void)fx_card_boot_close(0, mfd);
+        text[total] = 0;
+        int master = 1; uint32_t mask = 0u;
+        size_t catalog_count = 0u;
+        const z63_extension_desc_t *catalog = z63_feature_catalog(&catalog_count);
+        char *line = text;
+        while (line && *line) {
+            char *end = strchr(line, '\n'); if (end) *end = 0;
+            char *eq = strchr(line, '=');
+            if (eq) {
+                *eq++ = 0;
+                if (!strcmp(line, "master")) master = eq[0] == '1';
+                else for (size_t i = 0u; i < catalog_count && i < 32u; ++i)
+                    if (!strcmp(line, catalog[i].id) && eq[0] == '1') mask |= UINT32_C(1) << i;
+            }
+            line = end ? end + 1 : 0;
+        }
+        *out_master_on = master; *out_enabled_mask = mask; return 1;
+    }
     int32_t fd = fx_card_boot_open(0, GATE_CFG_PATH, FX_TEXT_READ);
     if (fd < 0)
         return 0; /* Absent on first boot: adapter defaults master switch ON. */
