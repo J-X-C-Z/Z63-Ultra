@@ -1,5 +1,6 @@
 #include "../src/platform/z63_c201/port.h"
 #include "../src/platform/z63_c201/photo_menu.h"
+#include "../src/platform/z63_c201/photo_roi.h"
 #include "../src/platform/z63_c201/photo_tools.h"
 #include <assert.h>
 #include <stdint.h>
@@ -43,6 +44,8 @@ uint32_t fx_z63_photo_setting_set(uint32_t key, uint32_t value) {
     ++setting_writes;
     if (!allow_write) return 0u;
     if (key == FX_Z63_PHOTO_KEY_IMAGE_AREA) {
+        assert(value == FX_Z63_PHOTO_AREA_FX || value == FX_Z63_PHOTO_AREA_DX ||
+               value == FX_Z63_PHOTO_AREA_169 || value == FX_Z63_PHOTO_AREA_11);
         setting_area = value;
         if (mismatch_after_area_write) {
             mismatch_after_area_write = 0;
@@ -372,11 +375,330 @@ static void test_tone_layout(void) {
     assert(fx_z63_photo_sdr_open(NULL) == 0u);
 }
 
+static void test_photo_roi_baseline(void) {
+    FxZ63PhotoRoiRect rect;
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_FX,
+                                 FX_Z63_PHOTO_ROI_FX_L_W, FX_Z63_PHOTO_ROI_FX_L_H,
+                                 &rect));
+    assert(rect.x == 0u && rect.y == 0u && rect.w == 6048u && rect.h == 4032u);
+    assert(fx_z63_photo_roi_in_bounds(6048u, 4032u, &rect));
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_DX, 3984u, 2656u, &rect));
+    assert(rect.x == 0u && rect.y == 0u && rect.w == 3984u && rect.h == 2656u);
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_169, 6048u, 3400u, &rect));
+    assert(rect.x == 0u && rect.y == 0u && rect.w == 6048u && rect.h == 3400u);
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_11, 4032u, 4032u, &rect));
+    assert(rect.x == 0u && rect.y == 0u && rect.w == 4032u && rect.h == 4032u);
+
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_FX, 0u, 4032u, &rect));
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_FX, 6048u, 0u, &rect));
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_FX, 6048u, 4032u, NULL));
+    assert(!fx_z63_photo_roi_area((FxZ63PhotoRoiArea)99, 6048u, 4032u, &rect));
+
+    rect.x = 0u;
+    rect.y = 0u;
+    rect.w = UINT32_MAX;
+    rect.h = UINT32_MAX;
+    assert(fx_z63_photo_roi_in_bounds(UINT32_MAX, UINT32_MAX, &rect));
+    rect.x = 1u;
+    assert(!fx_z63_photo_roi_in_bounds(UINT32_MAX, UINT32_MAX, &rect));
+    rect.x = UINT32_MAX - 1u;
+    rect.w = 1u;
+    rect.h = 1u;
+    rect.y = UINT32_MAX - 1u;
+    assert(fx_z63_photo_roi_in_bounds(UINT32_MAX, UINT32_MAX, &rect));
+    rect.w = 2u;
+    assert(!fx_z63_photo_roi_in_bounds(UINT32_MAX, UINT32_MAX, &rect));
+}
+
+static void test_photo_roi_crops(void) {
+    FxZ63PhotoRoiRect rect;
+    FxZ63PhotoRoiRect bad;
+    FxZ63PhotoRoiRect wrap;
+    uint64_t lhs;
+    uint64_t rhs;
+
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_239,
+                                 FX_Z63_PHOTO_ROI_FX_L_W, FX_Z63_PHOTO_ROI_FX_L_H,
+                                 &rect));
+    assert(rect.x == 0u && rect.y == 752u && rect.w == 6048u && rect.h == 2528u);
+    assert(rect.y + rect.h == 3280u);
+    assert(rect.y * 2u + rect.h == 4032u);
+    assert(fx_z63_photo_roi_aligned(&rect, FX_Z63_PHOTO_ROI_ALIGN));
+    assert(fx_z63_photo_roi_valid(6048u, 4032u, &rect, 239u, 100u, 8u));
+    assert(!fx_z63_photo_roi_valid(6048u, 4032u, &rect, 65u, 24u, 8u));
+    lhs = (uint64_t)rect.w * UINT64_C(100);
+    rhs = (uint64_t)rect.h * UINT64_C(239);
+    assert(lhs >= rhs && lhs - rhs < UINT64_C(8) * UINT64_C(239));
+    assert(rect.x + FX_Z63_PHOTO_ROI_FX_BASE_X == 8u);
+    assert(rect.y + FX_Z63_PHOTO_ROI_FX_BASE_Y == 756u);
+
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_6524,
+                                 FX_Z63_PHOTO_ROI_FX_L_W, FX_Z63_PHOTO_ROI_FX_L_H,
+                                 &rect));
+    assert(rect.x == 0u && rect.y == 900u && rect.w == 6048u && rect.h == 2232u);
+    assert(rect.y + rect.h == 3132u);
+    assert(rect.y * 2u + rect.h == 4032u);
+    assert((rect.h % 8u) == 0u && (rect.h % 16u) != 0u);
+    assert(fx_z63_photo_roi_valid(6048u, 4032u, &rect, 65u, 24u, 8u));
+    assert(!fx_z63_photo_roi_valid(6048u, 4032u, &rect, 239u, 100u, 8u));
+    lhs = (uint64_t)rect.w * UINT64_C(24);
+    rhs = (uint64_t)rect.h * UINT64_C(65);
+    assert(lhs >= rhs && lhs - rhs < UINT64_C(8) * UINT64_C(65));
+    assert(rect.x + FX_Z63_PHOTO_ROI_FX_BASE_X == 8u);
+    assert(rect.y + FX_Z63_PHOTO_ROI_FX_BASE_Y == 904u);
+
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_239, 3984u, 2656u, &rect));
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_239, 6048u, 3400u, &rect));
+    assert(!fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_6524, 4032u, 4032u, &rect));
+
+    assert(fx_z63_photo_roi_fit(1000u, 200u, 239u, 100u, 8u, &rect));
+    assert(rect.x == 264u && rect.y == 0u && rect.w == 472u && rect.h == 200u);
+    assert(fx_z63_photo_roi_valid(1000u, 200u, &rect, 239u, 100u, 8u));
+
+    assert(!fx_z63_photo_roi_fit(0u, 4032u, 239u, 100u, 8u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 0u, 100u, 8u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 239u, 0u, 8u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 239u, 100u, 0u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 239u, 100u, 1u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 239u, 100u, 3u, &rect));
+    assert(!fx_z63_photo_roi_fit(4u, 4u, 239u, 100u, 8u, &rect));
+    assert(!fx_z63_photo_roi_fit(UINT32_MAX, UINT32_MAX, UINT32_MAX, 1u, 8u, &rect));
+    assert(!fx_z63_photo_roi_fit(6048u, 4032u, 239u, 100u, 8u, NULL));
+
+    bad.x = 1u;
+    bad.y = 752u;
+    bad.w = 6048u;
+    bad.h = 2528u;
+    assert(!fx_z63_photo_roi_aligned(&bad, 8u));
+    bad.x = 0u;
+    bad.w = 6046u;
+    assert(!fx_z63_photo_roi_aligned(&bad, 8u));
+    bad.w = 6048u;
+    bad.h = 2526u;
+    assert(!fx_z63_photo_roi_aligned(&bad, 8u));
+    bad.h = 2528u;
+    assert(!fx_z63_photo_roi_aligned(&bad, 3u));
+    assert(!fx_z63_photo_roi_aligned(NULL, 8u));
+
+    wrap.x = 0u;
+    wrap.y = 0u;
+    wrap.w = 100000u;
+    wrap.h = 50000u;
+    assert(fx_z63_photo_roi_ratio_ok(&wrap, 100000u, 50000u, 2u));
+    wrap.h = 50001u;
+    assert(!fx_z63_photo_roi_ratio_ok(&wrap, 100000u, 50000u, 2u));
+    wrap.h = 57050u;
+    assert(!fx_z63_photo_roi_ratio_ok(&wrap, 100000u, 100000u, 2u));
+    assert(!fx_z63_photo_roi_ratio_ok(&wrap, 0u, 100000u, 2u));
+    assert(!fx_z63_photo_roi_ratio_ok(&wrap, 100000u, 0u, 2u));
+    assert(!fx_z63_photo_roi_ratio_ok(&wrap, 100000u, 100000u, 0u));
+}
+
+static void test_photo_roi_mapping(void) {
+    FxZ63PhotoRoiRect roi;
+    FxZ63PhotoRoiRect roi6524;
+    FxZ63PhotoRoiRect view;
+    FxZ63PhotoRoiRect inner;
+    FxZ63PhotoRoiRect box;
+    FxZ63PhotoRoiRect stock_af;
+    uint32_t sx;
+    uint32_t sy;
+    uint32_t u;
+    uint32_t v;
+
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_239,
+                                 FX_Z63_PHOTO_ROI_FX_L_W, FX_Z63_PHOTO_ROI_FX_L_H,
+                                 &roi));
+    assert(fx_z63_photo_roi_area(FX_Z63_PHOTO_ROI_AREA_6524,
+                                 FX_Z63_PHOTO_ROI_FX_L_W, FX_Z63_PHOTO_ROI_FX_L_H,
+                                 &roi6524));
+    view.x = 100u;
+    view.y = 50u;
+    view.w = 1024u;
+    view.h = 682u;
+
+    assert(fx_z63_photo_roi_view_to_source(&roi, &view, 100u, 50u, &sx, &sy));
+    assert(sx == 0u && sy == 752u);
+    assert(fx_z63_photo_roi_view_to_source(&roi, &view, 1123u, 731u, &sx, &sy));
+    assert(sx >= roi.x && sx < roi.x + roi.w && sy >= roi.y && sy < roi.y + roi.h);
+    assert(fx_z63_photo_roi_source_to_view(&roi, &view, sx, sy, &u, &v));
+    assert(u >= view.x && u < view.x + view.w && v >= view.y && v < view.y + view.h);
+    assert(1123u - u <= 1u && 731u - v <= 1u);
+
+    sx = UINT32_C(0xdeadbeef);
+    sy = UINT32_C(0xdeadbeef);
+    assert(!fx_z63_photo_roi_view_to_source(&roi, &view, 99u, 50u, &sx, &sy));
+    assert(!fx_z63_photo_roi_view_to_source(&roi, &view, 100u, 49u, &sx, &sy));
+    assert(!fx_z63_photo_roi_view_to_source(&roi, &view, 1124u, 50u, &sx, &sy));
+    assert(!fx_z63_photo_roi_view_to_source(&roi, &view, 100u, 732u, &sx, &sy));
+    assert(sx == UINT32_C(0xdeadbeef) && sy == UINT32_C(0xdeadbeef));
+
+    assert(!fx_z63_photo_roi_source_to_view(&roi, &view, 0u, 751u, &u, &v));
+    assert(!fx_z63_photo_roi_source_to_view(&roi, &view, 0u, 3280u, &u, &v));
+    assert(fx_z63_photo_roi_source_to_view(&roi, &view, 0u, 752u, &u, &v));
+    assert(u == 100u && v == 50u);
+    assert(fx_z63_photo_roi_source_to_view(&roi, &view, 6047u, 3279u, &u, &v));
+    assert(u == 1123u && v == 731u);
+
+    for (uint32_t k = 0u; k < 2u; ++k) {
+        FxZ63PhotoRoiRect *cur = k == 0u ? &roi : &roi6524;
+        for (uint32_t dv = 0u; dv < view.h; dv += 37u) {
+            for (uint32_t du = 0u; du < view.w; du += 41u) {
+                u = view.x + du;
+                v = view.y + dv;
+                assert(fx_z63_photo_roi_view_to_source(cur, &view, u, v, &sx, &sy));
+                assert(fx_z63_photo_roi_source_to_view(cur, &view, sx, sy, &u, &v));
+                assert(u <= view.x + du && view.x + du - u <= 1u);
+                assert(v <= view.y + dv && view.y + dv - v <= 1u);
+            }
+        }
+    }
+
+    stock_af.x = 0u;
+    stock_af.y = 0u;
+    stock_af.w = 6048u;
+    stock_af.h = 4032u;
+    assert(fx_z63_photo_roi_af_inner(&roi, &stock_af, 64u, &inner));
+    assert(inner.x == 64u && inner.y == 816u && inner.w == 5920u && inner.h == 2400u);
+    assert(fx_z63_photo_roi_af_box(&roi, &stock_af, 64u, 816u, 64u, &box));
+    assert(box.x == 0u && box.y == 752u && box.w == 129u && box.h == 129u);
+    assert(fx_z63_photo_roi_source_to_view(&roi, &view, 64u, 816u, &u, &v));
+    assert(u == 110u && v == 67u);
+    assert(fx_z63_photo_roi_view_to_source(&roi, &view, u, v, &sx, &sy));
+    assert(sx >= box.x && sx < box.x + box.w && sy >= box.y && sy < box.y + box.h);
+    assert(fx_z63_photo_roi_af_box(&roi, &stock_af, 5983u, 3215u, 64u, &box));
+    assert(box.x == 5919u && box.y == 3151u && box.w == 129u && box.h == 129u);
+    assert(box.x + box.w == 6048u && box.y + box.h == 3280u);
+    assert(!fx_z63_photo_roi_af_box(&roi, &stock_af, 63u, 816u, 64u, &box));
+    assert(!fx_z63_photo_roi_af_box(&roi, &stock_af, 5984u, 3215u, 64u, &box));
+    assert(!fx_z63_photo_roi_af_box(&roi, &stock_af, 3024u, 751u, 64u, &box));
+
+    stock_af.x = 500u;
+    stock_af.y = 100u;
+    stock_af.w = 6000u;
+    stock_af.h = 4000u;
+    assert(fx_z63_photo_roi_af_inner(&roi, &stock_af, 64u, &inner));
+    assert(inner.x == 564u && inner.y == 816u && inner.w == 5420u && inner.h == 2400u);
+    assert(fx_z63_photo_roi_af_box(&roi, &stock_af, 564u, 816u, 64u, &box));
+    assert(box.x == 500u && box.y == 752u && box.w == 129u && box.h == 129u);
+    assert(fx_z63_photo_roi_af_box(&roi, &stock_af, 5983u, 3215u, 64u, &box));
+    assert(box.x + box.w == 6048u && box.y + box.h == 3280u);
+
+    assert(!fx_z63_photo_roi_af_inner(&roi, &stock_af, UINT32_MAX, &inner));
+    assert(!fx_z63_photo_roi_af_box(&roi, &stock_af, 0u, 0u, UINT32_MAX, &box));
+    assert(!fx_z63_photo_roi_af_inner(NULL, &stock_af, 64u, &inner));
+    assert(!fx_z63_photo_roi_af_inner(&roi, &stock_af, 64u, NULL));
+}
+
+static void test_photo_roi_planes(void) {
+    FxZ63PhotoRoiRect roi;
+    FxZ63PhotoRoiRect bad;
+    FxZ63PhotoRoiPlane plane;
+    FxZ63PhotoRoiSpan span;
+    uint64_t first;
+    uint64_t end;
+
+    roi.x = 0u;
+    roi.y = 752u;
+    roi.w = 6048u;
+    roi.h = 2528u;
+
+    plane.full_w = 6048u;
+    plane.full_h = 4032u;
+    plane.hsub = 1u;
+    plane.vsub = 1u;
+    plane.bytes_per_sample = 1u;
+    plane.pitch = 6080u;
+    plane.offset = 0u;
+    first = UINT64_C(752) * UINT64_C(6080);
+    end = first + UINT64_C(2527) * UINT64_C(6080) + UINT64_C(6048);
+    plane.capacity = end;
+    assert(fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    assert(span.first == first && span.end == end && span.row_bytes == 6048u);
+    plane.capacity = end - 1u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.capacity = end;
+    plane.pitch = 6047u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.pitch = 6048u;
+    assert(fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    assert(span.first == UINT64_C(752) * UINT64_C(6048));
+
+    plane.hsub = 2u;
+    plane.vsub = 2u;
+    plane.pitch = 3040u;
+    plane.offset = UINT64_C(123456);
+    first = UINT64_C(123456) + UINT64_C(376) * UINT64_C(3040);
+    end = first + UINT64_C(1263) * UINT64_C(3040) + UINT64_C(3024);
+    plane.capacity = end;
+    assert(fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    assert(span.first == first && span.end == end && span.row_bytes == 3024u);
+    plane.capacity = end - 1u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+
+    plane.capacity = UINT64_MAX;
+    bad = roi;
+    bad.x = 1u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+    bad = roi;
+    bad.w = 6047u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+    bad = roi;
+    bad.y = 753u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+    bad = roi;
+    bad.h = 2527u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+
+    plane.vsub = 1u;
+    bad = roi;
+    bad.y = 753u;
+    bad.h = 2527u;
+    first = UINT64_C(123456) + UINT64_C(753) * UINT64_C(3040);
+    end = first + UINT64_C(2526) * UINT64_C(3040) + UINT64_C(3024);
+    plane.capacity = end;
+    assert(fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+    assert(span.first == first && span.end == end);
+    plane.capacity = UINT64_MAX;
+    bad.x = 1u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+    bad.x = 0u;
+    bad.w = 6047u;
+    assert(!fx_z63_photo_roi_plane_span(&bad, &plane, &span));
+
+    plane.hsub = 1u;
+    plane.vsub = 1u;
+    plane.pitch = UINT64_MAX;
+    plane.offset = 0u;
+    plane.capacity = UINT64_MAX;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.pitch = 6080u;
+    plane.offset = UINT64_MAX - 10u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.offset = 0u;
+    plane.full_w = 6049u;
+    plane.hsub = 2u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.full_w = 6048u;
+    plane.hsub = 3u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.hsub = 1u;
+    plane.bytes_per_sample = 3u;
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, &span));
+    plane.bytes_per_sample = 1u;
+    assert(!fx_z63_photo_roi_plane_span(NULL, &plane, &span));
+    assert(!fx_z63_photo_roi_plane_span(&roi, &plane, NULL));
+}
+
 int main(void) {
     test_photo_tools_state();
     test_image_area_layout();
     test_area_layout();
     test_tone_layout();
-    printf("PASS item51 photo tools: menu/gate/state/rollback/preimage\n");
+    test_photo_roi_baseline();
+    test_photo_roi_crops();
+    test_photo_roi_mapping();
+    test_photo_roi_planes();
+    printf("PASS item51 photo tools: menu/gate/state/rollback/preimage/photo_roi\n");
     return 0;
 }

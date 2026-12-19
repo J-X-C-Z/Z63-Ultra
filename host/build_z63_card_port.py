@@ -748,6 +748,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/pixel_shift_file.c',
         'src/platform/z63_c201/pixel_shift_menu.c',
         'src/platform/z63_c201/photo_tools.c', 'src/platform/z63_c201/photo_menu.c',
+        'src/platform/z63_c201/photo_roi.c',
         'src/platform/z63_c201/opengate.c', 'src/platform/z63_c201/opengate_routes.S',
         'src/platform/z63_c201/imenu.c',
         'src/platform/z63_c201/desqueeze.c', 'src/platform/z63_c201/desqueeze_routes.S',

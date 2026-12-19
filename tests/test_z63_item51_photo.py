@@ -41,6 +41,7 @@ class Item51PhotoTests(unittest.TestCase):
                 "src/platform/z63_c201", "-I", "core/extension_gate", "-I",
                 "adapters/fenestra",
                 "src/platform/z63_c201/item51.c",
+                "src/platform/z63_c201/photo_roi.c",
                 "src/platform/z63_c201/photo_tools.c",
                 "src/platform/z63_c201/photo_menu.c",
                 "src/memory.c",
