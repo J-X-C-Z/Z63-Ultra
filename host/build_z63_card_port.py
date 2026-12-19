@@ -101,6 +101,25 @@ VIDEO_CALLS = (
     (None, 0x4059d1b4, 48, '61951778c4e2bf076afc998200b417d08fb24a11a50fe798b973385a139406ae'),
 )
 
+LOG_DISPLAY_ROUTES = (
+    (0x402f844c, 0x9400033d, 1, 'fx_log_value1'),
+    (0x402f87dc, 0x940002c7, 1, 'fx_log_value2'),
+    (0x40329cb4, 0x94003f6b, 1, 'fx_log_index'),
+    (0x40336db4, 0x94000b2b, 1, 'fx_log_index'),
+    (0x40336f3c, 0x94000ac9, 1, 'fx_log_index'),
+    (0x4034eaec, 0x97ffabdd, 1, 'fx_log_index'),
+    (0x4059037c, 0x97f9d8d3, 1, 'fx_log_label'),
+    (0x4059043c, 0x97f9d8a3, 1, 'fx_log_label'),
+    (0x404310a8, 0x14000040, 0, 'fx_log_lv'),
+)
+LOG_DISPLAY_FLAGS = (
+    '--defsym=fx_log_stock_label=0x404066c8',
+    '--defsym=fx_log_stock_lv=0x404311a8',
+    '--defsym=fx_log_stock_index=0x40339a60',
+    '--defsym=fx_log_stock_value1=0x402f9140',
+    '--defsym=fx_log_stock_value2=0x402f92f8',
+)
+
 RECORD_ROUTES = (
     (0x40e705bc, 0x9407592c, 1, 'fx_z63_record_resv_gate'),
     (0x40e709f0, 0x9407586c, 1, 'fx_z63_record_release_gate'),
@@ -459,7 +478,7 @@ def nvm_routes(original, out):
 
 def record_routes(original):
     routes = []
-    for site, before, link, gate in RECORD_ROUTES:
+    for site, before, link, gate in RECORD_ROUTES + LOG_DISPLAY_ROUTES:
         if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
             raise ValueError(f'Z6III C2.01 recording preimage differs at {site:#x}')
         routes.append((site, before, link, gate, False))
@@ -660,6 +679,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(nvm_flags)
     routes.extend(record_routes(original))
     flags.extend(RECORD_FLAGS)
+    flags.extend(LOG_DISPLAY_FLAGS)
     routes.extend(movie_trace_routes(original))
     flags.extend(MOVIE_TRACE_FLAGS)
     routes.extend(nraw_routes(original))
@@ -805,6 +825,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/prores_writer_routes.c',
         'src/platform/z63_c201/prores_writer_routes.S',
         'src/platform/z63_c201/r3d_ne.c',
+        'src/platform/z63_c201/log_display.c',
+        'src/platform/z63_c201/log_display_gate.S',
         'src/platform/z63_c201/photo_color.c',
         'src/platform/z63_c201/resources.c',
         'src/platform/z63_c201/assets/log_preload.c',

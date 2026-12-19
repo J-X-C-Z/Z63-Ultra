@@ -4,6 +4,8 @@ Status: C2.01 Port compiles and host tests pass; no QEMU, real camera,
 recording, playback, or NLE validation has been run. 第二批 N-RAW Open Gate
 与 ProRes 422 档位的实现和前像表见
 [z63-item51-open-gate-prores.md](z63-item51-open-gate-prores.md)。
+Log 类型 × View Assist 的互锁与图标门控见
+[z63-log-view-assist.md](z63-log-view-assist.md)。
 
 The C2-4 pixel-shift group-browser and FNX1 merge foundation is documented in
 `docs/z63-item51-pixel-shift.md`.

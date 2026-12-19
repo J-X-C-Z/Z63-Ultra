@@ -15,6 +15,7 @@
 #include "z63_feature_catalog.h"
 #include "nlog_nr_runtime.h"
 #include "view_assist_runtime.h"
+#include "log_interlock.h"
 #include "af_overlay_menu.h"
 #include "photo_menu.h"
 #include "card_boot_native.h"
@@ -91,6 +92,7 @@ static z63_assets_backend_t g_backend;
 static uint32_t g_log_words[4];
 static uint32_t g_prores_restore_calls;
 static uint32_t g_video_settings[2];
+static uint32_t g_tone_prores, g_tone_h265;
 uint8_t fx_test_z63_va_index;
 uint32_t fx_test_z63_va_variant;
 uint8_t fx_test_z63_va_cache_byte;
@@ -129,6 +131,9 @@ uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *out) {
     if (!out) return 0u;
     if (key == FX_Z63_NLOG_NR_LEVEL_KEY) { *out = g_video_settings[0]; return 1u; }
     if (key == FX_Z63_VIEW_ASSIST_KEY) { *out = g_video_settings[1]; return 1u; }
+    if (key == FX_Z63_LOG_FILE_TYPE_KEY) { *out = fx_test_z63_file_type; return 1u; }
+    if (key == FX_Z63_PRO_RES_TONE_KEY) { *out = g_tone_prores; return 1u; }
+    if (key == FX_Z63_NLOG_NR_TONE_H265) { *out = g_tone_h265; return 1u; }
     return 0u;
 }
 uint32_t fx_z63_video_native_set(uint32_t key, uint32_t value) {
@@ -651,6 +656,9 @@ int main(void) {
     FxZ63PortState state1;
     memset(&state1, 0, sizeof(state1));
     g_port = &state1;
+    fx_test_z63_file_type = FX_Z63_LOG_FILE_H265_10;
+    g_tone_h265 = FX_Z63_LOG_TONE_NLOG;
+    g_tone_prores = FX_Z63_LOG_TONE_NLOG;
     g_gate_cfg_present = 0;
     g_hif_opens = 0u;
     /* Port attach probes PTP before the gate boots, so the saved debug bridge arms. */
@@ -825,6 +833,33 @@ int main(void) {
     assert(u16_eq(txt, u"ProRes 422 LT"));
     fx_z63_menu_text(1, 3344, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Log3G10"));
+    /* Stock N-Log value labels only change under tone==2. */
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"Log3G10"));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"Log3G10"));
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_SLOG3));
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"S-Log3"));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"S-Log3"));
+    g_tone_prores = FX_Z63_LOG_TONE_SDR;
+    g_tone_h265 = FX_Z63_LOG_TONE_HLG;
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_LOG3G10));
+    g_tone_prores = g_tone_h265 = FX_Z63_LOG_TONE_NLOG;
+    atomic_store(&state1.item51.master, FX_Z63_MASTER_OFF);
+    fx_z63_menu_text(1, 0x30fc, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    atomic_store(&state1.item51.master, FX_Z63_MASTER_ON);
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_NLOG));
+    fx_z63_menu_text(1, 0x30ff, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    assert(fx_z63_item51_select_log_type(&state1, FX_Z63_LOG_LOG3G10));
+    g_tone_prores = g_tone_h265 = 0u;
     FxNativePage *h265_opt_page = fx_z63_menu_page(2u, 0x7004u);
     assert(h265_opt_page != 0);
     fx_z63_menu_text(1, 3298, &txt, &txt_bytes);
