@@ -11,6 +11,7 @@
 #include "wav_shutter.h"
 #include "z63_feature_catalog.h"
 #include "fenestra_memory.h"
+#include "save_diag.h"
 #include "../../card_boot_native.h"
 
 extern int fx_card_port_boot_aborted(void);
@@ -53,6 +54,20 @@ static uint32_t gate_crc32(const void *data, size_t bytes)
         }
     }
     return ~crc;
+}
+
+static FxZ63SaveDiag s_gate_save_diag;
+
+static void gate_diag_set(uint32_t step, uint32_t rc, uint32_t bytes)
+{
+    s_gate_save_diag.step = step;
+    s_gate_save_diag.rc = rc;
+    s_gate_save_diag.bytes = bytes;
+}
+
+const FxZ63SaveDiag *fx_z63_fenestra_gate_save_diag(void)
+{
+    return &s_gate_save_diag;
 }
 
 static void sync_port_mirrors(FxZ63PortState *port)
@@ -343,11 +358,15 @@ static int host_state_load(void *ctx, int *out_master_on,
 
 static int gate_verify_exact_record_readback(const GateCfgRecord *expected)
 {
-    if (!expected || fx_card_port_boot_aborted() || !fx_card_port_card_mounted())
+    if (!expected || fx_card_port_boot_aborted() || !fx_card_port_card_mounted()) {
+        gate_diag_set(5u, 0u, 0u);
         return Z63_GATE_ERR_STORE;
+    }
     int32_t fd = fx_card_boot_open(0, GATE_CFG_PATH, FX_TEXT_READ);
-    if (fd < 0)
+    if (fd < 0) {
+        gate_diag_set(5u, (uint32_t)fd, 0u);
         return Z63_GATE_ERR_STORE;
+    }
     uint8_t raw[sizeof(GateCfgRecord) + 1u];
     uint32_t total = 0u;
     uint32_t read_rc = 0u;
@@ -355,30 +374,47 @@ static int gate_verify_exact_record_readback(const GateCfgRecord *expected)
         uint32_t chunk = 0u;
         read_rc = fx_card_boot_read_native(0, fd, raw + total,
                                            (uint32_t)(sizeof(raw) - total), &chunk);
-        if (read_rc != 0u || chunk == 0u)
+        if (read_rc != 0u || chunk == 0u || chunk > sizeof(raw) - total)
             break;
         total += chunk;
     }
     uint32_t closed = fx_card_boot_close(0, fd);
-    if (read_rc != 0u || closed != 0u || total != sizeof(GateCfgRecord) ||
-        memcmp(raw, expected, sizeof(GateCfgRecord)) != 0)
+    if (read_rc != 0u) {
+        gate_diag_set(6u, read_rc, total);
         return Z63_GATE_ERR_STORE;
+    }
+    if (closed != 0u) {
+        gate_diag_set(7u, closed, total);
+        return Z63_GATE_ERR_STORE;
+    }
+    if (total != sizeof(GateCfgRecord) ||
+        memcmp(raw, expected, sizeof(GateCfgRecord)) != 0) {
+        gate_diag_set(8u, 0u, total);
+        return Z63_GATE_ERR_STORE;
+    }
     GateCfgRecord got;
     memcpy(&got, raw, sizeof(got));
     if (memcmp(got.magic, GATE_CFG_MAGIC, sizeof(got.magic)) != 0 ||
-        gate_crc32(&got, offsetof(GateCfgRecord, crc32)) != got.crc32)
+        gate_crc32(&got, offsetof(GateCfgRecord, crc32)) != got.crc32) {
+        gate_diag_set(8u, 0u, total);
         return Z63_GATE_ERR_STORE;
+    }
     return Z63_GATE_OK;
 }
 
 static int host_state_save(void *ctx, int master_on, uint32_t enabled_mask)
 {
     (void)ctx;
-    if (fx_card_port_boot_aborted() || !fx_card_port_card_mounted())
+    gate_diag_set(0u, 0u, 0u);
+    if (fx_card_port_boot_aborted() || !fx_card_port_card_mounted()) {
+        gate_diag_set(1u, 0u, 0u);
         return Z63_GATE_ERR_STORE;
+    }
     int32_t fd = fx_z63_journal_native_open(GATE_CFG_PATH, 0x301u, 0u);
-    if (fd < 0)
+    if (fd < 0) {
+        gate_diag_set(2u, (uint32_t)fd, 0u);
         return Z63_GATE_ERR_STORE;
+    }
     GateCfgRecord rec;
     memcpy(rec.magic, GATE_CFG_MAGIC, sizeof(rec.magic));
     rec.master_on = master_on ? 1u : 0u;
@@ -387,8 +423,14 @@ static int host_state_save(void *ctx, int master_on, uint32_t enabled_mask)
     uint32_t written = 0u;
     uint32_t rc = fx_z63_journal_native_write(fd, &rec, (uint32_t)sizeof(rec), &written, 0);
     uint32_t closed = fx_card_boot_close(0, fd);
-    if (rc != 0u || written != sizeof(rec) || closed != 0u)
+    if (rc != 0u || written != sizeof(rec)) {
+        gate_diag_set(3u, rc, written);
         return Z63_GATE_ERR_STORE;
+    }
+    if (closed != 0u) {
+        gate_diag_set(4u, closed, written);
+        return Z63_GATE_ERR_STORE;
+    }
     return gate_verify_exact_record_readback(&rec);
 }
 

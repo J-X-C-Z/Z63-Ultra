@@ -26,6 +26,9 @@ class Z63FenestraGateTests(unittest.TestCase):
         }
         for rel, needle in expected.items():
             self.assertIn(needle, (ROOT / rel).read_text(encoding="utf-8"), rel)
+        debug = (ROOT / "src/platform/z63_c201/debug_bridge.c").read_text(encoding="utf-8")
+        self.assertIn('"gate_save"', debug)
+        self.assertIn('" lut_save"', debug)
         self.assertIn("flags==0x101u",
                       (ROOT / "src/platform/z63_c201/startup.c").read_text(encoding="utf-8"))
 

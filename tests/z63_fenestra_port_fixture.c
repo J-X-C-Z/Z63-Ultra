@@ -18,6 +18,7 @@
 #include "af_overlay_menu.h"
 #include "photo_menu.h"
 #include "card_boot_native.h"
+#include "save_diag.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,12 +33,16 @@ static uint32_t g_gate_cfg_len;
 static int g_gate_cfg_present;
 static uint32_t g_gate_cfg_pos;
 static uint32_t g_gate_open_flags;
+static int32_t g_gate_open_error;
 static uint32_t g_gate_write_short;
 static uint32_t g_gate_write_error;
 static uint32_t g_gate_close_error;
 static uint32_t g_gate_read_extra;
 static int32_t g_gate_read_mutate = -1;
 static uint8_t g_gate_read_xor;
+static uint8_t g_diag_cfg[4096];
+static uint32_t g_diag_cfg_len;
+static uint32_t g_diag_cfg_pos;
 static uint8_t g_hif[256];
 static uint32_t g_hif_len;
 static uint32_t g_hif_pos;
@@ -157,6 +162,11 @@ int32_t fx_card_boot_open(void *ctx, const char *path, uint32_t mode) {
         g_hif_pos = 0u;
         return 12;
     }
+    if (strcmp(path, "A:\\FENESTRA\\DIAG.TXT") == 0) {
+        if (g_diag_cfg_len == 0u) return -1;
+        g_diag_cfg_pos = 0u;
+        return 13;
+    }
     return -1;
 }
 
@@ -185,6 +195,14 @@ uint32_t fx_card_boot_read_native(void *ctx, int32_t fd, void *buf, uint32_t len
         if (actual) *actual = n;
         return 0u;
     }
+    if (fd == 13) {
+        uint32_t avail = g_diag_cfg_pos < g_diag_cfg_len ? g_diag_cfg_len - g_diag_cfg_pos : 0u;
+        uint32_t n = len < avail ? len : avail;
+        if (n) memcpy(buf, g_diag_cfg + g_diag_cfg_pos, n);
+        g_diag_cfg_pos += n;
+        if (actual) *actual = n;
+        return 0u;
+    }
     return 1u;
 }
 
@@ -203,16 +221,31 @@ int32_t fx_z63_journal_native_open(const char *path, uint32_t flags, uint32_t at
     (void)attr;
     if (path && strcmp(path, "A:\\FENESTRA\\GATE.CFG") == 0) {
         g_gate_open_flags = flags;
+        if (g_gate_open_error != 0) return g_gate_open_error;
         if (g_gate_cfg_present && (flags & 0x200u) == 0u) return -1;
         g_gate_cfg_len = 0u;
         g_gate_cfg_pos = 0u;
         return 21;
+    }
+    if (path && strcmp(path, "A:\\FENESTRA\\DIAG.TXT") == 0) {
+        if ((flags & 0x300u) != 0x300u) return -1;
+        g_diag_cfg_len = 0u;
+        g_diag_cfg_pos = 0u;
+        return 23;
     }
     return -1;
 }
 
 uint32_t fx_z63_journal_native_write(int32_t fd, const void *data, uint32_t bytes, uint32_t *done, void *arg) {
     (void)arg;
+    if (fd == 23) {
+        if (!data || !bytes || bytes > sizeof(g_diag_cfg)) return 1u;
+        memcpy(g_diag_cfg, data, bytes);
+        g_diag_cfg_len = bytes;
+        g_diag_cfg_pos = 0u;
+        if (done) *done = bytes;
+        return 0u;
+    }
     if (fd != 21 || bytes > sizeof(g_gate_cfg)) return 1u;
     uint32_t stored = bytes > g_gate_write_short ? bytes - g_gate_write_short : 0u;
     if (stored) memcpy(g_gate_cfg, data, stored);
@@ -550,6 +583,7 @@ static uint32_t fixture_crc32(const uint8_t *data, uint32_t bytes) {
 }
 
 static void reset_gate_faults(void) {
+    g_gate_open_error = 0;
     g_gate_write_short = 0u;
     g_gate_write_error = 0u;
     g_gate_close_error = 0u;
@@ -643,6 +677,49 @@ static void native_video_test(void) {
     assert(!video_admit(PR_STD, 10, 1, 0, 0) && !video_admit(PR_STD, 10, 1, 1, 1));
     assert(!video_admit(PR_HQ, 9, 0, 1, 0) && !video_admit(HV10, 10, 1, 1, 0));
     assert(!video_admit(0x3184, 9, 1, 1, 0) && !video_admit(11837, 4, 1, 1, 0));
+}
+
+extern const FxZ63SaveDiag *fx_z63_fenestra_gate_save_diag(void);
+
+static void debug_request(uint16_t op, uint32_t id, uint32_t arg0, uint64_t address,
+                          uint32_t arg1, uint8_t *reply, uint32_t *reply_bytes) {
+    uint8_t raw[32];
+    memset(raw, 0, sizeof(raw));
+    memcpy(raw, "FDBG", 4u);
+    raw[4] = 2u;
+    raw[6] = (uint8_t)op;
+    raw[7] = (uint8_t)(op >> 8);
+    debug_put32(raw + 8, id);
+    debug_put32(raw + 12, arg0);
+    debug_put32(raw + 16, (uint32_t)address);
+    debug_put32(raw + 20, (uint32_t)(address >> 32));
+    debug_put32(raw + 24, arg1);
+    *reply_bytes = 1024u;
+    assert(fx_z63_debug_port_request(g_port, raw, sizeof(raw), reply, reply_bytes) == FX_PTP_OK);
+    assert(*reply_bytes >= 32u && memcmp(reply, "FDBR", 4u) == 0);
+    uint32_t status = 0u;
+    memcpy(&status, reply + 12, sizeof(status));
+    assert(status == FX_Z63_DEBUG_OK);
+}
+
+static void assert_diag_contains(const char *needle) {
+    assert(g_port->fenestra_master_on == 1u);
+    g_port->debug.attached = 1u;
+    g_port->debug.enabled = 1u;
+    g_port->debug.preimage_ok = 1u;
+    uint8_t reply[1024];
+    uint32_t bytes = 0u;
+    debug_request(FX_Z63_DEBUG_DIAG_DUMP, 900u, 0u, 0u, 0u, reply, &bytes);
+    assert(bytes == 32u + 16u);
+    debug_request(FX_Z63_DEBUG_DIAG_READ, 901u, 0u, 0u, 512u, reply, &bytes);
+    assert(bytes >= 32u + 16u);
+    uint32_t actual = 0u;
+    memcpy(&actual, reply + 32u + 4u, sizeof(actual));
+    assert(actual == bytes - 32u - 16u && actual <= 512u);
+    char text[513];
+    memcpy(text, reply + 32u + 16u, actual);
+    text[actual] = 0;
+    assert(strstr(text, needle) != 0);
 }
 
 int main(void) {
@@ -1198,6 +1275,8 @@ int main(void) {
     assert(fx_z63_fenestra_gate_boot(&state4) == Z63_GATE_OK);
     assert(state4.fenestra_adapter.gate.last_result == Z63_GATE_OK);
     assert(state4.fenestra_adapter.last_result == Z63_GATE_OK);
+    const FxZ63SaveDiag *save_diag = fx_z63_fenestra_gate_save_diag();
+    assert(save_diag->step == 0u && save_diag->rc == 0u && save_diag->bytes == 0u);
     assert(g_gate_cfg_len == 20u);
     assert(memcmp(g_gate_cfg, "FXGT2\0\0", 8u) == 0);
     uint32_t saved_master = 0u;
@@ -1219,6 +1298,7 @@ int main(void) {
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
     assert(state4.fenestra_master_on == 1u);
     assert(state4.fenestra_adapter.gate.last_result == Z63_GATE_ERR_STORE);
+    assert(save_diag->step == 3u && save_diag->rc == 0u && save_diag->bytes == 16u);
     assert(g_gate_cfg_len == 16u);
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
     assert(u16_eq(txt, u"状态: 保存失败"));
@@ -1228,19 +1308,37 @@ int main(void) {
     reset_gate_faults();
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
     assert(state4.fenestra_adapter.last_result == Z63_GATE_OK);
+    assert(save_diag->step == 0u && save_diag->rc == 0u);
 
     /* Write call error must fail. */
     g_gate_write_error = 1u;
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
+    assert(save_diag->step == 3u && save_diag->rc == 1u && save_diag->bytes == 20u);
     reset_gate_faults();
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
+    assert(save_diag->step == 0u);
 
     /* Close error after a full write must fail. */
     g_gate_close_error = 1u;
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
+    assert(save_diag->step == 4u && save_diag->rc == 1u && save_diag->bytes == 20u);
     assert(g_gate_cfg_len == 20u);
     reset_gate_faults();
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
+    assert(save_diag->step == 0u);
+
+    /* Open failure and aborted guard surface their precise step/code. */
+    g_gate_open_error = -7;
+    assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
+    assert(save_diag->step == 2u && save_diag->rc == (uint32_t)-7 && save_diag->bytes == 0u);
+    reset_gate_faults();
+    g_aborted = 1;
+    assert(fx_z63_fenestra_gate_set_master(&state4, 1) < 0);
+    assert(save_diag->step == 1u && save_diag->rc == 0u && save_diag->bytes == 0u);
+    g_aborted = 0;
+    reset_gate_faults();
+    assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
+    assert(save_diag->step == 0u && save_diag->rc == 0u && save_diag->bytes == 0u);
 
     /* Readback must match magic/version, master, mask and CRC byte for byte. */
     static const uint32_t mismatch_offsets[] = {0u, 4u, 8u, 12u, 16u, 19u};
@@ -1248,16 +1346,23 @@ int main(void) {
         g_gate_read_mutate = (int32_t)mismatch_offsets[i];
         g_gate_read_xor = 1u;
         assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
+        assert(save_diag->step == 8u && save_diag->rc == 0u && save_diag->bytes == 20u);
         assert(state4.fenestra_adapter.last_result == Z63_GATE_ERR_STORE);
         reset_gate_faults();
         assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
+        assert(save_diag->step == 0u);
     }
 
     /* Extra trailing data is not an exact 20-byte readback. */
     g_gate_read_extra = 1u;
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_ERR_STORE);
+    assert(save_diag->step == 8u && save_diag->rc == 0u && save_diag->bytes == 21u);
+    assert_diag_contains("gate_save=8:00000000:21");
+    assert_diag_contains(" lut_save=none");
     reset_gate_faults();
     assert(fx_z63_fenestra_gate_set_master(&state4, 1) == Z63_GATE_OK);
+    assert(save_diag->step == 0u && save_diag->rc == 0u && save_diag->bytes == 0u);
+    assert_diag_contains("gate_save=0:00000000:0");
     assert(state4.fenestra_adapter.gate.last_result == Z63_GATE_OK);
     assert(state4.fenestra_adapter.last_result == Z63_GATE_OK);
     assert(g_gate_cfg_len == 20u);
