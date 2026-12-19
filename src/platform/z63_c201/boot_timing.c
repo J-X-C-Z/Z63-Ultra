@@ -11,8 +11,11 @@ static const char *const k_names[FX_T_SLOTS] = {
     "settings", "attach_total", "app_gate", "menu_install", "app_total",
     "lut_cfg", "lut_cube", "lut_scan",
 };
+static volatile int s_bootdiag_enabled;
+void fx_z63_bootdiag_enable(void) { s_bootdiag_enabled = 1; }
 
 void fx_z63_bootdiag_write(const char *stage) {
+    if (!s_bootdiag_enabled) return;
     if (!stage) stage = "unknown";
     char text[96];
     uint32_t n = 0u;

@@ -114,6 +114,7 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
     }
     uint64_t result = fx_z63_bootstrap_dispatch(message, synchronous);
     if (event == FX_BOOT_APP_READY && !fx_card_port_boot_aborted()) {
+        fx_z63_bootdiag_enable();
         fx_z63_bootdiag_write("app_ready");
         FxZ63PortState *state = ensure_state();
         if (state) {
