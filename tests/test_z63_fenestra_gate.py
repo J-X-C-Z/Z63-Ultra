@@ -75,6 +75,8 @@ class Z63FenestraGateTests(unittest.TestCase):
             "core/extension_gate/z63_extension_gate.c",
             "adapters/fenestra/z63_fenestra_adapter.c",
             "src/platform/z63_c201/fenestra_gate.c",
+            "src/platform/z63_c201/catalog.c",
+            "tests/z63_catalog_fixture.c",
             "src/platform/z63_c201/item51.c",
             "src/platform/z63_c201/item51_runtime.c",
             "src/platform/z63_c201/lut3d.c",
