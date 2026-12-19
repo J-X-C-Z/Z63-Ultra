@@ -5,8 +5,11 @@
 #include "view_assist_runtime.h"
 #include "fenestra.h"
 #include "fenestra_memory.h"
+#include "save_diag.h"
 #include "../../card_boot_native.h"
 #include <stddef.h>
+
+extern int fx_card_port_card_mounted(void);
 
 extern uint32_t fx_z63_directory_open(const char *, int32_t *);
 extern uint32_t fx_z63_directory_next(int32_t, void *);
@@ -63,6 +66,16 @@ _Static_assert(sizeof(LutCfgRecordV1) == FX_Z63_LUT3D_CFG_V1_BYTES,
 
 static int s_lut_cfg_loading;
 static int s_lut_curve_installed;
+/* Same step codes as gate_diag_set so one debug-bridge diag line shows whether
+ * GATE.CFG and LUT.CFG fail at the same step of the shared journal path:
+ * 1 not mounted, 2 open, 3 write, 4 close, 0 ok. */
+static FxZ63SaveDiag s_lut3d_save_diag;
+
+const FxZ63SaveDiag *fx_z63_lut3d_save_diag(void)
+{
+    return &s_lut3d_save_diag;
+}
+
 /* Last 3D LUT load/install failure, shown on the 0x7019 title row so a
  * real-camera failure is visible instead of silently falling back to Off. */
 static int s_lut3d_error;
@@ -138,15 +151,37 @@ static int lut_cfg_write_record(const LutCfgRecord *rec)
 {
     if (!rec)
         return -1;
-    int32_t fd = fx_z63_journal_native_open(FX_Z63_LUT3D_CFG_PATH, 0x301u, 0u);
-    if (fd < 0)
+    if (fx_card_port_card_mounted() == 0) {
+        s_lut3d_save_diag.step = 1u;
+        s_lut3d_save_diag.rc = 0u;
         return -1;
+    }
+    int32_t fd = fx_z63_journal_native_open(FX_Z63_LUT3D_CFG_PATH, 0x301u, 0u);
+    if (fd < 0) {
+        s_lut3d_save_diag.step = 2u;
+        s_lut3d_save_diag.rc = (uint32_t)fd;
+        return -1;
+    }
     uint32_t written = 0u;
     uint32_t rc = fx_z63_journal_native_write(fd, rec,
                                               (uint32_t)sizeof(*rec),
                                               &written, 0);
-    (void)fx_card_boot_close(0, fd);
-    return (rc == 0u && written == sizeof(*rec)) ? 0 : -1;
+    uint32_t closed = fx_card_boot_close(0, fd);
+    if (rc != 0u || written != sizeof(*rec)) {
+        s_lut3d_save_diag.step = 3u;
+        s_lut3d_save_diag.rc = rc;
+        s_lut3d_save_diag.bytes = written;
+        return -1;
+    }
+    if (closed != 0u) {
+        s_lut3d_save_diag.step = 4u;
+        s_lut3d_save_diag.rc = closed;
+        return -1;
+    }
+    s_lut3d_save_diag.step = 0u;
+    s_lut3d_save_diag.rc = 0u;
+    s_lut3d_save_diag.bytes = written;
+    return 0;
 }
 
 static int lut3d_name_suffix_ok(const char *name, size_t len)
