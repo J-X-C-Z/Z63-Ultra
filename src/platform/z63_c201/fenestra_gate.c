@@ -14,6 +14,7 @@
 #include "fenestra_memory.h"
 #include "save_diag.h"
 #include "gyro_sidecar.h"
+#include <string.h>
 #include "../../card_boot_native.h"
 
 extern int fx_card_port_boot_aborted(void);
