@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define Z63_FEATURE_CATALOG_COUNT 26u
+#define Z63_FEATURE_CATALOG_COUNT 27u
 
 enum z63_feature_code {
     Z63_FEATURE_BATTERY_GUARD = 1,
