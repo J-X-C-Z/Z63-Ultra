@@ -1842,7 +1842,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         state->photo_stock_tone = page_tone;
         state->photo_installed = 1u;
     }
-    {
+    if (fx_z63_item51_opengate_available(owner, 6u)) {
         const FxNativePage *frame = (const FxNativePage *)(uintptr_t)FRAME_PAGE_ADDRESS;
         const FxNativeDescriptor *frame_descriptor =
             (const FxNativeDescriptor *)(uintptr_t)FRAME_DESCRIPTOR;
@@ -1997,7 +1997,7 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
         }
         if (state->frame_installed && page == FRAME_PAGE_ID &&
             fx_z63_item51_master(&state->owner->item51) &&
-            menu_file_type() == 6u)
+            fx_z63_item51_opengate_available(state->owner, menu_file_type()))
             return &state->frame_page;
         if (page == FX_Z63_PHOTO_SDR_PAGE)
             return 0;

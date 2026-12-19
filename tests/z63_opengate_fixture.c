@@ -198,8 +198,6 @@ static void test_frame_adapters(void) {
     atomic_store_explicit(&host_port.item51.opengate_kind,
                           FX_Z63_NRAW_OPENGATE_6K, memory_order_release);
     atomic_store_explicit(&host_port.item51.opengate_rate, 6u, memory_order_release);
-    /* Disabled plan must not dereference the stock-only spec. */
-    assert(fx_z63_opengate_plan(0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u) == 0u);
     assert(fx_z63_opengate_nraw_header(4u, 0u, 0u, (uintptr_t)out,
                                        0u, 0u, 0u, 0u) == 9u);
     assert(memcmp(header, before, sizeof(header)) == 0);

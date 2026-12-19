@@ -885,7 +885,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(BL_FLAGS)
     routes.extend(af_overlay_routes())
     flags.extend(AF_OVERLAY_FLAGS)
-    routes.extend(opengate_routes(original))
+    # Keep C2.01 Open Gate call sites stock, including frame and i-menu hooks.
+    reserved = {row[0] for row in opengate_routes(original)}
     flags.extend(OPENGATE_FLAGS)
     if prores_writer:
         routes.extend(prores_routes(original))
@@ -898,6 +899,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     routes.insert(0, (site, boot_before, 0, 'z63_port_gate', True))
     route_rows, wrappers = [], []
     for index, (site_address, before, link, target, checked) in enumerate(routes):
+        if site_address in reserved:
+            raise ValueError(f'Open Gate site must remain stock at {site_address:#x}')
         route_target = target
         if not checked:
             wrapper = f'z63_route_wrap_{index}'
