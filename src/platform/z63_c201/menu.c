@@ -1764,6 +1764,23 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
             fx_card_boot_release(0, state);
             return;
         }
+        const FxNativeEntry sdr_entries[] = {
+            {SDR_OPT_TEXT, 0x7f73u, 0u, 0u,
+             (uintptr_t)fx_z63_photo_select_jpeg, FX_Z63_PHOTO_SDR_PAGE},
+            {SDR_OPT_TEXT + 1u, 0x7f74u, 0u, 0u,
+             (uintptr_t)fx_z63_photo_select_heif, FX_Z63_PHOTO_SDR_PAGE},
+        };
+        const FxNativeMenuProfile sdr_profile = {
+            page_tone, &rows_tone[0], state->navigation,
+            0x3f2u, 0x2abu, {0x2b3u, 0x2b8u, 0x2ccu, 0x2dbu},
+            FX_Z63_PHOTO_SDR_PAGE, FX_Z63_PHOTO_TONE_PAGE,
+        };
+        if (fx_native_menu_build(
+                &state->sdr_menu, &sdr_profile, FX_Z63_PHOTO_SDR_PAGE,
+                SDR_TITLE_TEXT, sdr_entries, 2u, callbacks) != FX_OK) {
+            fx_card_boot_release(0, state);
+            return;
+        }
         state->photo_stock_image = page_image;
         state->photo_stock_area = page_area;
         state->photo_stock_tone = page_tone;
@@ -1885,7 +1902,7 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
          page == FX_Z63_PIXEL_RETOUCH_PAGE || page == FX_Z63_PIXEL_PAGE ||
          page == FX_Z63_PIXEL_FRAMES_PAGE ||
          page == FX_Z63_PHOTO_IMAGE_PAGE || page == FX_Z63_PHOTO_AREA_PAGE ||
-         page == FX_Z63_PHOTO_TONE_PAGE ||
+         page == FX_Z63_PHOTO_TONE_PAGE || page == FX_Z63_PHOTO_SDR_PAGE ||
          page == 0x92u || page == 0x266u || page == 0x169u || page == 0x16au)) {
         fx_z63_menu_install(owner);
     }
@@ -1912,8 +1929,15 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
             }
             if (page == FX_Z63_PHOTO_TONE_PAGE &&
                 state->photo_stock_tone &&
-                state->photo_stock_tone->descriptor == UINT64_C(0xa028d8600))
-                return &state->tone_menu.page;
+                state->photo_stock_tone->descriptor == UINT64_C(0xa028d8600)) {
+                return fx_z63_photo_tools_sdr_menu_allowed(state->owner)
+                    ? &state->tone_menu.page
+                    : (FxNativePage *)state->photo_stock_tone;
+            }
+            if (page == FX_Z63_PHOTO_SDR_PAGE &&
+                fx_z63_photo_tools_sdr_menu_allowed(state->owner) &&
+                state->sdr_menu.page.identity != 0u)
+                return &state->sdr_menu.page;
         }
         if (state->frame_installed && page == FRAME_PAGE_ID &&
             fx_z63_item51_master(&state->owner->item51) &&
