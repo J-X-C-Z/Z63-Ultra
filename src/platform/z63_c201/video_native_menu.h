@@ -65,7 +65,8 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
     if (tone) {
         for (unsigned i = 0; i < 16; i++) {
             uint32_t event = (uint32_t)v->log_events[i].event & 0xffffu;
-            if (event == 0x2ccu || event == 0x2dbu) {
+            /* Stock 0x116 maps Right (0x2b3/0x2cc) to submenu and OK (0x2b8/0x2db) to confirm. */
+            if (event == 0x2b3u || event == 0x2ccu) {
                 v->log_events[i].callback = pick;
                 v->log_events[i].condition = 0u;
                 v->log_events[i].next = 0x7019u; /* LUT_OPTION_PAGE */

@@ -196,6 +196,7 @@ typedef struct {
     FxNativeEvent bl_handlers[BL_EVENT_COUNT];
     FxNativeMenu h265_menu, nraw_menu, desq_menu, nlonr_menu, va_menu, bl_menu;
     FxNativeMenu lut_menu, lut_settings_menu;
+    uint32_t lut_scanned_log;
     FxNativeMenu photo_menu, video_category_menu, focus_menu, system_menu;
     uint32_t video_installed, monitor_installed, bl_installed;
     uint32_t video_feature_mask, monitor_feature_mask;
@@ -1476,7 +1477,12 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         return;
     memset(state, 0, sizeof(*state));
     state->owner = owner;
-    (void)fx_z63_lut3d_scan(owner);
+    state->lut_scanned_log = UINT32_MAX;
+    if (fx_z63_lut3d_scan(owner) > 0) {
+        uint32_t init_log = FX_Z63_LOG_NLOG;
+        (void)fx_z63_item51_log_type(owner, &init_log);
+        state->lut_scanned_log = init_log < FX_Z63_LOG_COUNT ? init_log : FX_Z63_LOG_NLOG;
+    }
     state->layout_mask = UINT32_MAX;
     state->donor_row = &rows[DONOR_ROW];
     state->nav_terminal = 0x3f2u;
@@ -1947,8 +1953,18 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
                     fx_z63_fenestra_feature_allowed(state->owner, "item51.nlog_nr"))
                     return &state->nlonr_menu.page;
                 if (page == LUT_OPTION_PAGE &&
-                    fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut"))
+                    fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut")) {
+                    uint32_t cur_log = FX_Z63_LOG_NLOG;
+                    (void)fx_z63_item51_log_type(state->owner, &cur_log);
+                    if (cur_log >= FX_Z63_LOG_COUNT)
+                        cur_log = FX_Z63_LOG_NLOG;
+                    if (fx_z63_lut3d_file_count(state->owner) == 0u ||
+                        state->lut_scanned_log != cur_log) {
+                        if (fx_z63_lut3d_scan(state->owner) > 0)
+                            state->lut_scanned_log = cur_log;
+                    }
                     return &state->lut_menu.page;
+                }
                 if (page == LUT_SETTINGS_PAGE &&
                     fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut"))
                     return &state->lut_settings_menu.page;
@@ -2340,7 +2356,11 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         } else if (id == LUT_TITLE_TEXT) {
             *text = lut_title;
         } else if (id == LUT_OFF_TEXT) {
-            *text = lut_current(state) == FX_Z63_LUT3D_OFF
+            uint32_t fcount = fx_z63_lut3d_file_count(state->owner);
+            int file_active = fcount > 0u &&
+                              fx_z63_lut3d_file_selected(state->owner) < fcount;
+            int slot_active = lut_current(state) != FX_Z63_LUT3D_OFF;
+            *text = (!file_active && !slot_active)
                         ? lut_off_sel[li] : lut_off_txt[li];
         } else if (id == LUT_SETTINGS_TEXT) {
             *text = lut_settings_txt[li];
