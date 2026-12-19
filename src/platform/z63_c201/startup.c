@@ -13,9 +13,7 @@ extern void fx_z63_prores_service(FxZ63PortState *) __attribute__((weak));
  * the whole attach, independent of module workers. */
 void fx_z63_startup_maintenance(FxZ63PortState *state) {
     if (state) atomic_fetch_add_explicit(&state->maintenance_ticks, 1u, memory_order_relaxed);
-#ifdef FX_Z63_GCSV
-    if (state) fx_z63_gyro_tick(state);
-#endif
+    fx_z63_gyro_tick(state);
     if (fx_z63_prores_service) fx_z63_prores_service(state);
     fx_z63_movie_trace_tick(state);
 }
@@ -208,9 +206,7 @@ static uint32_t save_settings(FxZ63PortState *state, uint32_t command) {
 
 static void settings_worker(void *context) {
     FxZ63PortState *state = context;
-#ifdef FX_Z63_GCSV
-    fx_z63_gyro_enable(state);
-#endif
+    fx_z63_gyro_init(state);
     for (;;) {
         uint32_t command = atomic_load_explicit(&state->settings, memory_order_acquire);
         if (command & FX_Z63_SETTINGS_STOP) break;
@@ -235,9 +231,7 @@ static void settings_worker(void *context) {
         fx_z63_startup_maintenance(state);
         if (fx_card_boot_wait_ms(0, 33u) != FX_OK) break;
     }
-#ifdef FX_Z63_GCSV
     fx_z63_gyro_finish(state);
-#endif
     atomic_fetch_or_explicit(&state->settings, FX_Z63_SETTINGS_STOP, memory_order_release);
 }
 

@@ -19,6 +19,8 @@ class MovieTraceTests(unittest.TestCase):
             command = [compiler, "-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror", "-Wconversion",
                        "-Wshadow", "-I", "include", "-I", "src/platform/z63_c201",
                        "src/platform/z63_c201/movie_trace.c",
+                       "src/platform/z63_c201/gyro_sidecar.c",
+                       "src/memory.c",
                        "src/platform/z63_c201/write_watermark.c",
                        "src/platform/z63_c201/thermal_guard.c",
                        "src/platform/z63_c201/item51.c",

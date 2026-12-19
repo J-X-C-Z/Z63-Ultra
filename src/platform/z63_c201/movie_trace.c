@@ -3,6 +3,7 @@
 #include "port.h"
 #include "prores.h"
 #include "record_session.h"
+#include "gyro_sidecar.h"
 #include <stdatomic.h>
 
 #define FX_Z63_MOVIE_STATE_ADDRESS UINT64_C(0xa03d857e0)
@@ -189,6 +190,9 @@ uint64_t fx_z63_movie_open_gate(uint64_t path, uint64_t flags, uint64_t mode,
                                                  memory_order_acquire) : 0u;
     uint64_t result = fx_z63_movie_stock_open(path, flags, mode, create_flag);
     uint32_t handle = (uint32_t)result;
+    if (port && ((uint32_t)result & UINT32_C(0x80000000)) == 0u && create_flag &&
+        movie_state() != 0u)
+        fx_z63_gyro_note_video_open((const char *)(uintptr_t)path, 1);
     if (port && ((uint32_t)result & UINT32_C(0x80000000)) == 0u &&
         fx_z63_item51_master(&port->item51) && movie_path_extension(path) &&
         valid_file_handle(handle)) {

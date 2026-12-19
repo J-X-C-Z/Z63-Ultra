@@ -240,6 +240,9 @@ WINDOWS = (
     ('movie.suspend_xlate', 0x402e4bc0, 0x30, '59bfe4f3392a1063a1389e4199af2301e6fa94a063d7714f3cf829d27f6c1494'),
     ('movie.flush', 0x402e6318, 0x48, '80940b684e2ed36f966ede401409685649fc11a4583dea831ec55cb20307d723'),
     ('movie.exfat_open_core', 0x40905b50, 0x290, '1516549b52a820698c975a61331129f23730323edddd4e2e3fc8bc9e889896c5'),
+    # e-VR msg10: the 6-axis block lands at evr_obj+0x1210..0x121A just before
+    # the gyro hook site. Pinned so a firmware that reorders it fails closed.
+    ('gyro.evr_msg10', 0x4102533C, 0x160, 'c88f903a3278149b7d8cad2526423c239800c77f5c2bde60b91c9b8e4fa8625d'),
     ('movie.exfat_open_thunk', 0x40905b48, 0x8, '26fa37bf7724a47bf544e2e4dea3c72d9f210f4551e5edfc0c405de106fd3484'),
     ('movie.exfat_create_thunk', 0x40905de0, 0x8, '6dfd54a5991b99e449e1c3ad2a633507d96715adba906ade038bce7fb6d6d6de'),
     ('movie.close', 0x402e6240, 0x48, 'bcdefac99c065467db368c8bec36c881cfe7d1a3990e63232c3977058d5a05f3'),
@@ -368,6 +371,7 @@ SITES = (
     ('movie.media_suspend', 0x402e4168, 0x94000287, 0x402e4b84, True),
     ('movie.thermal_sample', 0x4042892c, 0x97ffa694, 0x4041237c, True),
     ('thermal.event_call', 0x40f5c764, 0x94001c58, 0x40f638c4, True),
+    ('gyro.evr_msg10_ok', 0x41025464, 0x14000009, 0x41025488, False),
 )
 
 SELECT_EVENTS = (0x2B3, 0x2B8, 0x2CC, 0x2DB)

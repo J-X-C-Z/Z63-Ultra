@@ -9,6 +9,7 @@
 #include "item51.h"
 #include "photo_enhance.h"
 #include "movie_trace.h"
+#include "gyro_sidecar.h"
 #include "raw_precapture.h"
 #include "wav_shutter.h"
 #include "ai_models.h"
@@ -86,6 +87,7 @@ typedef struct FxZ63PortState {
     FxZ63Item51 item51;
     FxZ63PhotoEnhance photo_enhance;
     FxZ63MovieTrace movie_trace;
+    FxZ63GyroSidecar gyro;
     FxZ63PcRing precapture;
     FxZ63WavShutter wav_shutter;
     FxZ63AiModels ai;
