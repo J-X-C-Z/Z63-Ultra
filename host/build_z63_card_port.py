@@ -644,7 +644,9 @@ def gyro_routes(original):
             'br x0',
             '.size z63_gyro_evr_gate,.-z63_gyro_evr_gate',
         ))
-        routes.append((site, before, 0, 'z63_gyro_evr_gate', True))
+        # Install-time routing is unsafe before the e-VR task is initialized.
+        # The runtime sidecar remains fail-closed and can use this gate later.
+        routes.append((site, before, 0, 'z63_gyro_evr_gate', False))
     return code, routes
 
 
