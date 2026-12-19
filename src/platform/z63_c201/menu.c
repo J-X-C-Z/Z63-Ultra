@@ -44,9 +44,7 @@ enum {
     BL_OPTION_PAGE = 0x700Cu,
     PRORES_OPTION_PAGE = 0x7007u,
     LUT_OPTION_PAGE = 0x7019u,
-    VA_LUT_OPTION_PAGE = 0x701Au,
     LUT_SETTINGS_PAGE = 0x701Bu,
-    VA_LUT_SETTINGS_PAGE = 0x701Cu,
     STOCK_ROWS = 50u,
     MONITOR_STOCK_ROWS = FX_Z63_MONITOR_STOCK_ROWS,
     MONITOR_BL_ROW = 29u,
@@ -185,7 +183,7 @@ typedef struct {
     const uintptr_t *stock_monitor_events;
     FxNativeEvent bl_handlers[BL_EVENT_COUNT];
     FxNativeMenu h265_menu, nraw_menu, desq_menu, nlonr_menu, va_menu, bl_menu;
-    FxNativeMenu lut_menu, va_lut_menu, lut_settings_menu, va_lut_settings_menu;
+    FxNativeMenu lut_menu, lut_settings_menu;
     FxNativeMenu photo_menu, video_category_menu, focus_menu, system_menu;
     uint32_t video_installed, monitor_installed, bl_installed;
     uint32_t video_feature_mask, monitor_feature_mask;
@@ -637,7 +635,8 @@ static uint32_t restore_factory(void *context) {
     (void)context;
     FxZ63Menu *state = menu_state();
     if (!state || !state->owner) return 0u;
-    return fx_z63_fenestra_gate_restore_factory(state->owner) == Z63_GATE_OK ? 1u : 0u;
+    (void)fx_z63_fenestra_gate_restore_factory(state->owner);
+    return 1u;
 }
 
 static uint32_t toggle_feature_code(FxZ63PortState *owner, uint32_t id_code) {
@@ -662,7 +661,6 @@ FEATURE_TOGGLE(toggle_gyro_gcsv, Z63_FEATURE_GYRO_GCSV)
 FEATURE_TOGGLE(toggle_h265_quality, Z63_FEATURE_H265_QUALITY)
 FEATURE_TOGGLE(toggle_ai_model_switch, Z63_FEATURE_AI_MODEL_SWITCH)
 FEATURE_TOGGLE(toggle_nraw_tier, Z63_FEATURE_NRAW_TIER)
-FEATURE_TOGGLE(toggle_nraw_opengate, Z63_FEATURE_NRAW_OPENGATE)
 FEATURE_TOGGLE(toggle_paired_hdr, Z63_FEATURE_PAIRED_HDR)
 FEATURE_TOGGLE(toggle_photo_presets, Z63_FEATURE_PHOTO_PRESETS)
 FEATURE_TOGGLE(toggle_prores_ctrl, Z63_FEATURE_PRO_RES_CTRL)
@@ -692,7 +690,6 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_H265_QUALITY: return (uintptr_t)toggle_h265_quality;
     case Z63_FEATURE_AI_MODEL_SWITCH: return (uintptr_t)toggle_ai_model_switch;
     case Z63_FEATURE_NRAW_TIER: return (uintptr_t)toggle_nraw_tier;
-    case Z63_FEATURE_NRAW_OPENGATE: return (uintptr_t)toggle_nraw_opengate;
     case Z63_FEATURE_PAIRED_HDR: return (uintptr_t)toggle_paired_hdr;
     case Z63_FEATURE_PHOTO_PRESETS: return (uintptr_t)toggle_photo_presets;
     case Z63_FEATURE_PRO_RES_CTRL: return (uintptr_t)toggle_prores_ctrl;
@@ -997,30 +994,19 @@ static uint32_t lut_kind_current(const FxZ63Menu *state) {
     return kind < FX_Z63_LUT3D_KIND_COUNT ? kind : FX_Z63_LUT3D_KIND_CREATIVE;
 }
 
-static int build_va_option_menu(FxZ63Menu *state, int include_lut) {
+static int build_va_option_menu(FxZ63Menu *state) {
     if (!state || !state->monitor_installed) return 0;
     const uintptr_t callbacks[5] = {
         (uintptr_t)handled, (uintptr_t)handled, 0x403c32c8u,
         (uintptr_t)handled, (uintptr_t)handled,
     };
-    FxNativeEntry entries[5] = {
-        {VA_OPT_TEXT, 0x7e50u, 0u, 0u, (uintptr_t)select_va_off, VA_OPTION_PAGE},
-        {VA_OPT_TEXT + 1u, 0x7e51u, 0u, 0u, (uintptr_t)select_va_on, VA_OPTION_PAGE},
-        {BACK_TEXT, 0x7e5fu, 0u, 0u, (uintptr_t)handled, MONITOR_PAGE},
+    FxNativeEntry entries[4] = {
+        {LUT_MODE_OPT_TEXT, 0x7e50u, 0u, 0u, (uintptr_t)select_va_mode_off, VA_OPTION_PAGE},
+        {LUT_MODE_OPT_TEXT + 1u, 0x7e51u, 0u, 0u, (uintptr_t)select_va_mode_monitor, VA_OPTION_PAGE},
+        {LUT_MODE_OPT_TEXT + 2u, 0x7e52u, 0u, 0u, (uintptr_t)select_va_mode_burn, VA_OPTION_PAGE},
+        {LUT_MODE_OPT_TEXT + 3u, 0x7e53u, 0u, 0u, (uintptr_t)select_va_mode_both, VA_OPTION_PAGE},
     };
-    uint32_t count = 3u;
-    if (include_lut) {
-        entries[4] = entries[2];
-        entries[0] = (FxNativeEntry){LUT_MODE_OPT_TEXT, 0x7e50u, 0u, 0u,
-                                     (uintptr_t)select_va_mode_off, VA_OPTION_PAGE};
-        entries[1] = (FxNativeEntry){LUT_MODE_OPT_TEXT + 1u, 0x7e51u, 0u, 0u,
-                                     (uintptr_t)select_va_mode_monitor, VA_OPTION_PAGE};
-        entries[2] = (FxNativeEntry){LUT_MODE_OPT_TEXT + 2u, 0x7e52u, 0u, 0u,
-                                     (uintptr_t)select_va_mode_burn, VA_OPTION_PAGE};
-        entries[3] = (FxNativeEntry){LUT_MODE_OPT_TEXT + 3u, 0x7e53u, 0u, 0u,
-                                     (uintptr_t)select_va_mode_both, VA_OPTION_PAGE};
-        count = 5u;
-    }
+    uint32_t count = 4u;
     const FxNativeMenuProfile profile = {
         &state->monitor_page, &state->monitor_rows[MONITOR_VIEW_ASSIST_ROW],
         state->navigation, state->nav_terminal, 0x2abu,
@@ -1074,7 +1060,7 @@ static int sync_layouts(FxZ63Menu *state) {
             .lut_page = LUT_OPTION_PAGE,
             .action = (uintptr_t)handled,
             .enable_nlog_nr = (feature_mask & FX_Z63_VIDEO_FEATURE_NLOG_NR) != 0u,
-            .include_lut = enable_lut,
+            .include_lut = 0,
         };
         uint32_t row_count = 0u;
         if (fx_z63_video_layout_filtered(state->video_rows, state->video_events,
@@ -1115,7 +1101,7 @@ static int sync_layouts(FxZ63Menu *state) {
             state->monitor_events[MONITOR_BL_ROW] = state->stock_monitor_events[MONITOR_BL_ROW];
         }
         state->monitor_feature_mask = enable_va ? 1u : 0u;
-        if (!build_va_option_menu(state, enable_lut))
+        if (!build_va_option_menu(state))
             return 0;
     }
     if (atomic_load_explicit(&state->ready, memory_order_acquire) &&
@@ -1235,13 +1221,6 @@ static int install_lut_menus(FxZ63Menu *state,
          state->select_events[2], state->select_events[3]},
         0x712u, VIDEO_PAGE,
     };
-    const FxNativeMenuProfile monitor_profile = {
-        monitor, &monitor_rows[MONITOR_VIEW_ASSIST_ROW], state->navigation,
-        state->nav_terminal, 0x2abu,
-        {state->select_events[0], state->select_events[1],
-         state->select_events[2], state->select_events[3]},
-        0x712u, MONITOR_PAGE,
-    };
     const FxNativeEntry lut_entries[] = {
         {LUT_OFF_TEXT, 0x7e70u, 0u, 0u, (uintptr_t)select_lut_off, LUT_OPTION_PAGE},
         {LUT_OPT_TEXT, 0x7e71u, 0u, 0u, (uintptr_t)select_lut_slot0, LUT_OPTION_PAGE},
@@ -1249,16 +1228,7 @@ static int install_lut_menus(FxZ63Menu *state,
         {LUT_OPT_TEXT + 2u, 0x7e73u, 0u, 0u, (uintptr_t)select_lut_slot2, LUT_OPTION_PAGE},
         {LUT_OPT_TEXT + 3u, 0x7e74u, 0u, 0u, (uintptr_t)select_lut_slot3, LUT_OPTION_PAGE},
         {LUT_SETTINGS_TEXT, 0x7e79u, 0u, 0u, (uintptr_t)handled, LUT_SETTINGS_PAGE},
-        {BACK_TEXT, 0x7e7fu, 0u, 0u, (uintptr_t)handled, VIDEO_PAGE},
-    };
-    const FxNativeEntry va_lut_entries[] = {
-        {LUT_OFF_TEXT, 0x7ea0u, 0u, 0u, (uintptr_t)select_lut_off, VA_LUT_OPTION_PAGE},
-        {LUT_OPT_TEXT, 0x7ea1u, 0u, 0u, (uintptr_t)select_lut_slot0, VA_LUT_OPTION_PAGE},
-        {LUT_OPT_TEXT + 1u, 0x7ea2u, 0u, 0u, (uintptr_t)select_lut_slot1, VA_LUT_OPTION_PAGE},
-        {LUT_OPT_TEXT + 2u, 0x7ea3u, 0u, 0u, (uintptr_t)select_lut_slot2, VA_LUT_OPTION_PAGE},
-        {LUT_OPT_TEXT + 3u, 0x7ea4u, 0u, 0u, (uintptr_t)select_lut_slot3, VA_LUT_OPTION_PAGE},
-        {LUT_SETTINGS_TEXT, 0x7ea9u, 0u, 0u, (uintptr_t)handled, VA_LUT_SETTINGS_PAGE},
-        {BACK_TEXT, 0x7eafu, 0u, 0u, (uintptr_t)handled, MONITOR_PAGE},
+
     };
     const FxNativeEntry lut_settings_entries[] = {
         {LUT_STRENGTH_OPT_TEXT, 0x7e80u, 0u, 0u, (uintptr_t)select_lut_strength_100, LUT_SETTINGS_PAGE},
@@ -1267,38 +1237,18 @@ static int install_lut_menus(FxZ63Menu *state,
         {LUT_STRENGTH_OPT_TEXT + 3u, 0x7e83u, 0u, 0u, (uintptr_t)select_lut_strength_25, LUT_SETTINGS_PAGE},
         {LUT_KIND_OPT_TEXT, 0x7e84u, 0u, 0u, (uintptr_t)select_lut_kind_creative, LUT_SETTINGS_PAGE},
         {LUT_KIND_OPT_TEXT + 1u, 0x7e85u, 0u, 0u, (uintptr_t)select_lut_kind_passthrough, LUT_SETTINGS_PAGE},
-        {BACK_TEXT, 0x7e8fu, 0u, 0u, (uintptr_t)handled, LUT_OPTION_PAGE},
-    };
-    const FxNativeEntry va_lut_settings_entries[] = {
-        {LUT_STRENGTH_OPT_TEXT, 0x7eb0u, 0u, 0u, (uintptr_t)select_lut_strength_100, VA_LUT_SETTINGS_PAGE},
-        {LUT_STRENGTH_OPT_TEXT + 1u, 0x7eb1u, 0u, 0u, (uintptr_t)select_lut_strength_75, VA_LUT_SETTINGS_PAGE},
-        {LUT_STRENGTH_OPT_TEXT + 2u, 0x7eb2u, 0u, 0u, (uintptr_t)select_lut_strength_50, VA_LUT_SETTINGS_PAGE},
-        {LUT_STRENGTH_OPT_TEXT + 3u, 0x7eb3u, 0u, 0u, (uintptr_t)select_lut_strength_25, VA_LUT_SETTINGS_PAGE},
-        {LUT_KIND_OPT_TEXT, 0x7eb4u, 0u, 0u, (uintptr_t)select_lut_kind_creative, VA_LUT_SETTINGS_PAGE},
-        {LUT_KIND_OPT_TEXT + 1u, 0x7eb5u, 0u, 0u, (uintptr_t)select_lut_kind_passthrough, VA_LUT_SETTINGS_PAGE},
-        {BACK_TEXT, 0x7ebfu, 0u, 0u, (uintptr_t)handled, VA_LUT_OPTION_PAGE},
+
     };
     return fx_native_menu_build(&state->lut_menu, &video_profile,
                                 LUT_OPTION_PAGE, LUT_TITLE_TEXT,
                                 lut_entries,
                                 (uint32_t)(sizeof(lut_entries) / sizeof(*lut_entries)),
                                 callbacks) == FX_OK &&
-           fx_native_menu_build(&state->va_lut_menu, &monitor_profile,
-                                VA_LUT_OPTION_PAGE, LUT_TITLE_TEXT,
-                                va_lut_entries,
-                                (uint32_t)(sizeof(va_lut_entries) / sizeof(*va_lut_entries)),
-                                callbacks) == FX_OK &&
            fx_native_menu_build(&state->lut_settings_menu, &video_profile,
                                 LUT_SETTINGS_PAGE, LUT_SETTINGS_TITLE_TEXT,
                                 lut_settings_entries,
                                 (uint32_t)(sizeof(lut_settings_entries) /
                                            sizeof(*lut_settings_entries)),
-                                callbacks) == FX_OK &&
-           fx_native_menu_build(&state->va_lut_settings_menu, &monitor_profile,
-                                VA_LUT_SETTINGS_PAGE, LUT_SETTINGS_TITLE_TEXT,
-                                va_lut_settings_entries,
-                                (uint32_t)(sizeof(va_lut_settings_entries) /
-                                           sizeof(*va_lut_settings_entries)),
                                 callbacks) == FX_OK;
 }
 
@@ -1792,13 +1742,14 @@ static int custom_option_page(uint32_t page) {
            page == NLONR_OPTION_PAGE ||
            page == LOG_OPTION_PAGE || page == VA_OPTION_PAGE ||
            page == BL_OPTION_PAGE || page == LUT_OPTION_PAGE ||
-           page == VA_LUT_OPTION_PAGE || page == LUT_SETTINGS_PAGE ||
-           page == VA_LUT_SETTINGS_PAGE;
+           0 || page == LUT_SETTINGS_PAGE ||
+           0;
 }
 
 FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
     if (group != 2u) return fx_z63_page_original(group, id);
     uint32_t page = id & 65535u;
+    if (page == 0x701au || page == 0x701cu) return 0;
     if (page == PRORES_OPTION_PAGE || page == LOG_OPTION_PAGE) return 0;
     if (page == SETUP_PAGE) {
         FxZ63PortState *owner = fx_z63_port_state();
@@ -1812,8 +1763,8 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
          page == DESQ_OPTION_PAGE || page == VIDEO_FILE || page == VIDEO_TONE ||
          page == NLONR_OPTION_PAGE || page == VA_OPTION_PAGE ||
          page == BL_OPTION_PAGE || page == FRAME_PAGE_ID ||
-         page == LUT_OPTION_PAGE || page == VA_LUT_OPTION_PAGE ||
-         page == LUT_SETTINGS_PAGE || page == VA_LUT_SETTINGS_PAGE ||
+         page == LUT_OPTION_PAGE || 0 ||
+         page == LUT_SETTINGS_PAGE || 0 ||
          page == FX_Z63_AI_MODEL_PAGE ||
          page == FX_Z63_AF_OVERLAY_PAGE ||
          page == FX_Z63_PIXEL_RETOUCH_PAGE || page == FX_Z63_PIXEL_PAGE ||
@@ -1903,14 +1854,6 @@ FxNativePage *fx_z63_menu_page(uint32_t group, uint32_t id) {
                 if (page == VA_OPTION_PAGE &&
                     fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist"))
                     return &state->va_menu.page;
-                if (page == VA_LUT_OPTION_PAGE &&
-                    fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut") &&
-                    fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist"))
-                    return &state->va_lut_menu.page;
-                if (page == VA_LUT_SETTINGS_PAGE &&
-                    fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut") &&
-                    fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist"))
-                    return &state->va_lut_settings_menu.page;
                 if (page == BL_OPTION_PAGE && state->bl_installed)
                     return &state->bl_menu.page;
             }
@@ -1980,7 +1923,6 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_H265_QUALITY]    = {u"H.265 码率",   u"H.265 碼率"},
         [Z63_FEATURE_AI_MODEL_SWITCH] = {u"AI 主体模型",  u"AI 主體模型"},
         [Z63_FEATURE_NRAW_TIER]       = {u"N-RAW 画质",   u"N-RAW 畫質"},
-        [Z63_FEATURE_NRAW_OPENGATE]   = {u"N-RAW Open Gate", u"N-RAW Open Gate"},
         [Z63_FEATURE_PAIRED_HDR]      = {u"HDR 配对曝光", u"HDR 配對曝光"},
         [Z63_FEATURE_PHOTO_PRESETS]   = {u"照片工具",     u"相片工具"},
         [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 质量",  u"ProRes 品質"},
@@ -2566,8 +2508,8 @@ uint64_t fx_z63_menu_navigate(uint32_t page) {
     FxZ63Menu *state = menu_state();
     if (state && (page == SETUP_PAGE || page == LUT_OPTION_PAGE ||
                   page == VA_OPTION_PAGE ||
-                  page == VA_LUT_OPTION_PAGE || page == LUT_SETTINGS_PAGE ||
-                  page == VA_LUT_SETTINGS_PAGE))
+                  0 || page == LUT_SETTINGS_PAGE ||
+                  0))
         (void)fx_z63_lut3d_scan(state->owner);
     if (state && page == VA_OPTION_PAGE &&
         fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist")) {
@@ -2602,7 +2544,7 @@ uint64_t fx_z63_menu_navigate(uint32_t page) {
             enabled = (page == VA_OPTION_PAGE &&
                        fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist")) ||
                       (page == BL_OPTION_PAGE && state->bl_installed) ||
-                      ((page == VA_LUT_OPTION_PAGE || page == VA_LUT_SETTINGS_PAGE) &&
+                      ((0) &&
                        fx_z63_fenestra_feature_allowed(state->owner, "item51.custom_lut") &&
                        fx_z63_fenestra_feature_allowed(state->owner, "item51.view_assist"));
         }
