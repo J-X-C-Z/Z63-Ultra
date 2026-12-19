@@ -476,10 +476,14 @@ def movie_trace_routes(original):
 def desqueeze_routes():
     words = {name: (site, before, link) for name, site, before, _target, link in ITEM51_SITES}
     routes = []
+    seen = set()
     for name, target in DESQ_TARGETS.items():
         site, before, link = words[name]
         if not link:
             raise ValueError(f'{name} is not a BL site')
+        if site in seen:
+            raise ValueError(f'{name} duplicates Desqueeze route {site:#x}')
+        seen.add(site)
         routes.append((site, before, 1, target, False))
     return routes
 

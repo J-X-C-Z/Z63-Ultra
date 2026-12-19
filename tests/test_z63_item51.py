@@ -56,6 +56,20 @@ class Item51Tests(unittest.TestCase):
             run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=10)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    def test_desqueeze_routes_are_unique_and_share_af_touch_wrappers(self):
+        sys.path.insert(0, str(ROOT / "host"))
+        from build_z63_card_port import DESQ_TARGETS, desqueeze_routes
+
+        routes = desqueeze_routes()
+        self.assertEqual(len(routes), len(DESQ_TARGETS))
+        self.assertEqual(len({site for site, _before, _link, _target, _checked in routes}),
+                         len(routes))
+        for index in range(4):
+            self.assertEqual(DESQ_TARGETS[f"desq.af.{index}"], "fx_z63_desq_af")
+        for index in range(5):
+            self.assertEqual(DESQ_TARGETS[f"desq.touch.{index}"], "fx_z63_desq_touch")
+        self.assertEqual(DESQ_TARGETS["desq.lit"], "fx_z63_desq_lit")
+
     def test_item51_preimage_audit_and_deferred_boundary(self):
         audit = preimages.audit_ranges()
         deferred_names = {entry["name"] for entry in audit["windows_deferred"]}
