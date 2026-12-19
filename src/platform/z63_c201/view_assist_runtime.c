@@ -3,6 +3,7 @@
 #include "item51_runtime.h"
 #include "port.h"
 #include "lut3d.h"
+#include "photo_log.h"
 #include "fenestra_memory.h"
 #include <stdatomic.h>
 
@@ -426,7 +427,7 @@ static uint64_t custom_table_ptr(uint64_t tables[2][12], uint32_t type)
     FxZ63PortState *port = fx_z63_port_state();
     if (port) {
         (void)fx_z63_item51_lut3d_strength(port, &strength);
-        (void)fx_z63_item51_lut3d_kind(port, &kind);
+        (void)fx_z63_item51_lut3d_kind_for_log(port, type, &kind);
     }
     va_custom_sync(strength, type, kind);
     uint32_t act = atomic_load_explicit(&va_custom_active, memory_order_acquire);
@@ -465,7 +466,11 @@ static int view_assist_custom_lut_allowed(const FxZ63PortState *port)
     uint32_t mode = FX_Z63_VA_MODE_OFF;
     if (!fx_z63_item51_lut3d_route(port, &mode))
         return 0;
-    return mode == FX_Z63_VA_MODE_MONITOR || mode == FX_Z63_VA_MODE_BOTH;
+    if (mode != FX_Z63_VA_MODE_MONITOR && mode != FX_Z63_VA_MODE_BOTH)
+        return 0;
+    if (fx_z63_photo_log_context_is_photo())
+        return fx_z63_photo_log_effective(port);
+    return 1;
 }
 
 uint64_t fx_z63_view_assist_matrix_table(void)
@@ -474,7 +479,8 @@ uint64_t fx_z63_view_assist_matrix_table(void)
     if (!port || !view_assist_active(port) ||
         FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u)
         return 0u;
-    uint32_t type = view_assist_log_type(port);
+    uint32_t type = fx_z63_photo_log_effective(port)
+        ? FX_Z63_LOG_NLOG : view_assist_log_type(port);
     if (view_assist_custom_lut_allowed(port)) {
         uint64_t p = custom_table_ptr(va_custom_matrix_ptrs, type);
         if (p) return p;
@@ -490,7 +496,8 @@ uint64_t fx_z63_view_assist_curve_table(void)
     if (!port || !view_assist_active(port) ||
         FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u)
         return 0u;
-    uint32_t type = view_assist_log_type(port);
+    uint32_t type = fx_z63_photo_log_effective(port)
+        ? FX_Z63_LOG_NLOG : view_assist_log_type(port);
     if (view_assist_custom_lut_allowed(port)) {
         uint64_t p = custom_table_ptr(va_custom_curve_b_ptrs, type);
         if (p) return p;
@@ -507,7 +514,9 @@ uint64_t fx_z63_view_assist_curve_a_table(void)
         FX_Z63_VA_INDEX > 1u || FX_Z63_VA_VARIANT > 1u ||
         !view_assist_custom_lut_allowed(port))
         return 0u;
-    return custom_table_ptr(va_custom_curve_a_ptrs, view_assist_log_type(port));
+    uint32_t type = fx_z63_photo_log_effective(port)
+        ? FX_Z63_LOG_NLOG : view_assist_log_type(port);
+    return custom_table_ptr(va_custom_curve_a_ptrs, type);
 }
 
 void fx_z63_view_assist_lut_invalidate(void)

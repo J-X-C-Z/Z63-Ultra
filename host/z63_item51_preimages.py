@@ -96,6 +96,9 @@ WINDOWS = (
     ("log.type.cave_slog3", 0x416F1800, 0x800, "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"),
     ("viewassist.matrix_site", 0x402D8EE4, 0x10, "021edf9958ad9927f278a0a6b777f7c5c3d02d046232e46745055996f12ea3b5"),
     ("viewassist.curve_site", 0x402D9078, 0x10, "4a9c5bef21e10616286d2d173b0b43dd48b2be5f05ed3468be0fedcd9110f7f3"),
+    ("photo.log.curve_src", 0x0A029E93CC, 0x1CA, "bd67d7dc9a7f0dff614beb4bd08614f78dbc21281cfbf19007cee26ec34f373a"),
+    ("photo.log.curve_a_site", 0x41121670, 0x10, "e6dcb415b0dae094853b711d134dfef445dbc8869552f3267e9487211d444665"),
+    ("photo.log.curve_b_site", 0x41125890, 0x10, "4fd14f36576656e2e79c731d884925cd608f94d5906333d3a32d802a6d2139eb")
     ("viewassist.key_consumer_a", 0x406651DC, 0x60, "0c8f5e6294b8201a593030ef01b8d56f92e0ff580bfa5418378340091a4b57a0"),
     ("viewassist.key_consumer_b", 0x40665E58, 0x50, "282543ebbb6d1df1cbc972794cdb3ef1b1c214d3778b61beb2bfbd68500af3f5"),
     ("viewassist.key_consumer_c", 0x40671004, 0x50, "db5cef01e51d1917b4341d9061f506ba389850f27edef82282d34c07e642f8da"),

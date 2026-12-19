@@ -30,6 +30,7 @@ int fx_z63_lut3d_apply(struct FxZ63PortState *port, uint32_t slot);
 int fx_z63_lut3d_apply_strength(struct FxZ63PortState *port, uint32_t strength);
 int fx_z63_lut3d_apply_route(struct FxZ63PortState *port, uint32_t route);
 int fx_z63_lut3d_apply_kind(struct FxZ63PortState *port, uint32_t kind);
+int fx_z63_lut3d_apply_photo_log(struct FxZ63PortState *port, uint32_t on);
 int fx_z63_lut3d_restore(struct FxZ63PortState *port);
 int fx_z63_lut3d_config_save(struct FxZ63PortState *port);
 int fx_z63_lut3d_config_boot(struct FxZ63PortState *port);

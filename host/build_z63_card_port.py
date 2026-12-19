@@ -192,6 +192,14 @@ PHOTO_SDR_FLAGS = (
     '--defsym=fx_z63_photo_sdr_stock_ctx=0x410520B0',
 )
 
+PHOTO_LOG_ROUTES = (
+    (0x41121670, 0x940016F8, 1, 'fx_z63_photo_log_curve'),
+    (0x41125890, 0x94000670, 1, 'fx_z63_photo_log_curve'),
+)
+PHOTO_LOG_FLAGS = (
+    '--defsym=fx_z63_photo_log_stock_curve=0x41127250',
+)
+
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
 # through. The gate only counts when the Fenestra master switch is On.
 MOVIE_TRACE_ROUTES = (
@@ -620,6 +628,15 @@ def photo_sdr_routes(original):
     return code, routes
 
 
+def photo_log_routes(original):
+    routes = []
+    for site, before, link, target in PHOTO_LOG_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 photo Log preimage differs at {site:#x}')
+        routes.append((site, before, link, target, False))
+    return routes
+
+
 def movie_trace_routes(original):
     routes = []
     for site, before, link, gate in MOVIE_TRACE_ROUTES:
@@ -851,6 +868,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     sdr_code, sdr_route_words = photo_sdr_routes(original)
     routes.extend(sdr_route_words)
     flags.extend(PHOTO_SDR_FLAGS)
+    routes.extend(photo_log_routes(original))
+    flags.extend(PHOTO_LOG_FLAGS)
     if h265_quality:
         routes.extend(h265_routes(original))
         flags.extend(H265_FLAGS)
@@ -992,6 +1011,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/photo_enhance.c',
         'src/platform/z63_c201/photo_enhance_routes.S',
         'src/platform/z63_c201/photo_enhance_menu.c',
+        'src/platform/z63_c201/photo_log.c', 'src/platform/z63_c201/photo_log_routes.S',
         'src/platform/z63_c201/photo_roi.c',
         *(('src/platform/z63_c201/photo_routeb_routes.S',)
           if routeb_enabled() else ()),

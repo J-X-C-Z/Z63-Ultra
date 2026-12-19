@@ -120,7 +120,8 @@ enum {
     LUT_STRENGTH_OPT_TEXT,
     LUT_KIND_OPT_TEXT = LUT_STRENGTH_OPT_TEXT + 4u,
     LUT_MODE_OPT_TEXT = LUT_KIND_OPT_TEXT + FX_Z63_LUT3D_KIND_COUNT,
-    LUT_TEXT_END = LUT_MODE_OPT_TEXT + FX_Z63_VA_MODE_COUNT,
+    LUT_PHOTO_LOG_TEXT = LUT_MODE_OPT_TEXT + FX_Z63_VA_MODE_COUNT,
+    LUT_TEXT_END = LUT_PHOTO_LOG_TEXT + 2u,
     ONE_CLICK_TEXT = 3478u,
     THANKS_TEXT = 3479u,
     TEXT_BANK_END = 3670u,
@@ -650,6 +651,13 @@ static uint32_t select_lut_next_page(void *context) {
         if (state) (void)fx_z63_lut3d_apply_kind(state->owner, (value)); \
         return 1u; \
     }
+#define LUT_PHOTO_LOG_CHOICE(name, value) \
+    static uint32_t name(void *context) { \
+        (void)context; \
+        FxZ63Menu *state = menu_state(); \
+        if (state) (void)fx_z63_lut3d_apply_photo_log(state->owner, (value)); \
+        return 1u; \
+    }
 H265_CHOICE(select_h265_100, Z63_H265_TIER_100)
 H265_CHOICE(select_h265_60, Z63_H265_TIER_60)
 H265_CHOICE(select_h265_45, Z63_H265_TIER_45)
@@ -691,6 +699,8 @@ LUT_STRENGTH_CHOICE(select_lut_strength_50, FX_Z63_LUT3D_STRENGTH_50)
 LUT_STRENGTH_CHOICE(select_lut_strength_25, FX_Z63_LUT3D_STRENGTH_25)
 LUT_KIND_CHOICE(select_lut_kind_creative, FX_Z63_LUT3D_KIND_CREATIVE)
 LUT_KIND_CHOICE(select_lut_kind_passthrough, FX_Z63_LUT3D_KIND_PASSTHROUGH)
+LUT_PHOTO_LOG_CHOICE(select_lut_photo_log_off, 0u)
+LUT_PHOTO_LOG_CHOICE(select_lut_photo_log_on, 1u)
 BL_CHOICE(select_blacklevel_off, 0u)
 BL_CHOICE(select_blacklevel_on, 1u)
 
@@ -1134,6 +1144,12 @@ static uint32_t lut_kind_current(const FxZ63Menu *state) {
     return kind < FX_Z63_LUT3D_KIND_COUNT ? kind : FX_Z63_LUT3D_KIND_CREATIVE;
 }
 
+static uint32_t lut_photo_log_current(const FxZ63Menu *state) {
+    uint32_t enabled = 0u;
+    (void)fx_z63_item51_lut3d_photo_log(state->owner, &enabled);
+    return enabled <= 1u ? enabled : 0u;
+}
+
 static int build_va_option_menu(FxZ63Menu *state) {
     if (!state || !state->monitor_installed) return 0;
     const uintptr_t callbacks[5] = {
@@ -1378,6 +1394,8 @@ static int install_lut_menus(FxZ63Menu *state,
         {LUT_STRENGTH_OPT_TEXT + 3u, 0x7e83u, 0u, 0u, (uintptr_t)select_lut_strength_25, LUT_SETTINGS_PAGE},
         {LUT_KIND_OPT_TEXT, 0x7e84u, 0u, 0u, (uintptr_t)select_lut_kind_creative, LUT_SETTINGS_PAGE},
         {LUT_KIND_OPT_TEXT + 1u, 0x7e85u, 0u, 0u, (uintptr_t)select_lut_kind_passthrough, LUT_SETTINGS_PAGE},
+        {LUT_PHOTO_LOG_TEXT, 0x7e86u, 0u, 0u, (uintptr_t)select_lut_photo_log_off, LUT_SETTINGS_PAGE},
+        {LUT_PHOTO_LOG_TEXT + 1u, 0x7e87u, 0u, 0u, (uintptr_t)select_lut_photo_log_on, LUT_SETTINGS_PAGE},
     };
     return fx_native_menu_build(&state->lut_menu, &video_profile,
                                 LUT_OPTION_PAGE, LUT_TITLE_TEXT,
@@ -2412,6 +2430,13 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         static const uint16_t lut_err_input[2][48] = {
             {u"! 本模式 LUT 文件夹为空 (NLOG/SLOG3/LOG3G10): "},
             {u"! 本模式 LUT 資料夾為空 (NLOG/SLOG3/LOG3G10): "},
+        static const uint16_t lut_photo_log_off[2][2][24] = {
+            {u"✓ 照片 N-Log 关", u"照片 N-Log 关"},
+            {u"✓ 照片 N-Log 關", u"照片 N-Log 關"},
+        };
+        static const uint16_t lut_photo_log_on[2][2][24] = {
+            {u"✓ 照片 N-Log 开", u"照片 N-Log 开"},
+            {u"✓ 照片 N-Log 開", u"照片 N-Log 開"},
         };
         static const uint32_t lut_strength_values[4] = {
             FX_Z63_LUT3D_STRENGTH_100, FX_Z63_LUT3D_STRENGTH_75,
@@ -2543,6 +2568,12 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             uint32_t index = (uint32_t)id - LUT_MODE_OPT_TEXT;
             *text = lut_mode_choice[index][
                 lut_route_current(state) == index ? 0u : 1u];
+        } else if (id == (int32_t)LUT_PHOTO_LOG_TEXT ||
+                   id == (int32_t)LUT_PHOTO_LOG_TEXT + 1) {
+            uint32_t index = (uint32_t)id - LUT_PHOTO_LOG_TEXT;
+            uint32_t enabled = lut_photo_log_current(state);
+            *text = (index == 0u ? lut_photo_log_off[li]
+                                 : lut_photo_log_on[li])[enabled == index ? 0u : 1u];
         } else {
             *text = lut_back[li];
         }

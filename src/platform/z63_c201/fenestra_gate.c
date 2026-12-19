@@ -199,6 +199,8 @@ static void reset_item51_extension(FxZ63PortState *port, uint32_t feature)
                               FX_Z63_LUT3D_STRENGTH_DEFAULT, memory_order_release);
         atomic_store_explicit(&port->item51.lut3d_route,
                               FX_Z63_LUT3D_ROUTE_DEFAULT, memory_order_release);
+        atomic_store_explicit(&port->item51.lut3d_photo_log, 0u,
+                              memory_order_release);
         break;
     default:
         break;
