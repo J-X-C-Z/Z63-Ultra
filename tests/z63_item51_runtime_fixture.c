@@ -815,6 +815,10 @@ static void check_route1_decode_and_lut(void)
                           memory_order_release);
     settings[1] = FX_Z63_VIEW_ASSIST_ON;
     reset_va_cache();
+    /* Native View Assist may be ON by default. It must not redirect LV until
+     * the user has explicitly selected the extension row. */
+    assert(fx_z63_view_assist_matrix_table() == 0u);
+    assert(fx_z63_item51_select_view_assist(&host_port, FX_Z63_VIEW_ASSIST_ON));
     uint32_t len = 0u;
     char *cube = build_cube_text(17u, 5u, &len);
     assert(parse_mem(cube, len) == 0);
