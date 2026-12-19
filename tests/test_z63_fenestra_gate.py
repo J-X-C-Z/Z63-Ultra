@@ -15,6 +15,20 @@ from test_native_extensions import COMMON
 
 
 class Z63FenestraGateTests(unittest.TestCase):
+    def test_cfg_overwrite_flags_and_journal_exclusive(self):
+        expected = {
+            "src/platform/z63_c201/fenestra_gate.c":
+                "fx_z63_journal_native_open(GATE_CFG_PATH, 0x301u, 0u)",
+            "src/platform/z63_c201/pixel_shift_file.c":
+                "fx_z63_journal_native_open(path, 0x301u, 0u)",
+            "src/platform/z63_c201/debug_bridge.c":
+                "#define DEBUG_FS_OPEN_WRITE 0x301u",
+        }
+        for rel, needle in expected.items():
+            self.assertIn(needle, (ROOT / rel).read_text(encoding="utf-8"), rel)
+        self.assertIn("flags==0x101u",
+                      (ROOT / "src/platform/z63_c201/startup.c").read_text(encoding="utf-8"))
+
     def compile_and_run(self, prefix, sources, *, profile_header=False):
         compiler = shutil.which("clang") or shutil.which("gcc")
         self.assertIsNotNone(compiler, "Clang or GCC is required")

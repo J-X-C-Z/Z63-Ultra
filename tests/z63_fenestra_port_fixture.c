@@ -31,6 +31,7 @@ static uint8_t g_gate_cfg[64];
 static uint32_t g_gate_cfg_len;
 static int g_gate_cfg_present;
 static uint32_t g_gate_cfg_pos;
+static uint32_t g_gate_open_flags;
 static uint32_t g_gate_write_short;
 static uint32_t g_gate_write_error;
 static uint32_t g_gate_close_error;
@@ -199,8 +200,10 @@ uint32_t fx_z63_journal_native_remove(const char *path) {
     return 1u;
 }
 int32_t fx_z63_journal_native_open(const char *path, uint32_t flags, uint32_t attr) {
-    (void)flags; (void)attr;
+    (void)attr;
     if (path && strcmp(path, "A:\\FENESTRA\\GATE.CFG") == 0) {
+        g_gate_open_flags = flags;
+        if (g_gate_cfg_present && (flags & 0x200u) == 0u) return -1;
         g_gate_cfg_len = 0u;
         g_gate_cfg_pos = 0u;
         return 21;
@@ -1169,6 +1172,7 @@ int main(void) {
     assert(fx_z63_fenestra_gate_boot(&legacy) == Z63_GATE_OK);
     assert(legacy.fenestra_master_on == 0u);
     assert(fx_z63_fenestra_gate_set_master(&legacy, 1) == Z63_GATE_OK);
+    assert(g_gate_open_flags == 0x301u);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "h265_quality") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "nraw_tier") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "desqueeze") == 1);

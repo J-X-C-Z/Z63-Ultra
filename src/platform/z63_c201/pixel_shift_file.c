@@ -194,7 +194,7 @@ void fx_z63_nefx_file_sink_bind(FxZ63NefxFileSink *sink, nefx_sink *out)
 static int card_open_write(void *ctx, const char *path)
 {
     (void)ctx;
-    return fx_z63_journal_native_open(path, 0x101u, 0u);
+    return fx_z63_journal_native_open(path, 0x301u, 0u);
 }
 
 static int card_write(void *ctx, int fd, const uint8_t *bytes, uint32_t length)

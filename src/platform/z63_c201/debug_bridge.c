@@ -29,7 +29,7 @@ extern int fx_z63_ui_tap_inject(uint32_t norm_x, uint32_t norm_y, uint32_t actio
 #define DEBUG_FLAG_PATH FX_Z63_CONFIG_DIR "\\B_" FX_BOOT_FIRMWARE_TAG ".FLG"
 #define DEBUG_FLAG_BAK_PATH FX_Z63_CONFIG_DIR "\\B_" FX_BOOT_FIRMWARE_TAG ".BAK"
 #define DEBUG_CARD_PREFIX FX_Z63_CONFIG_DIR "\\"
-#define DEBUG_FS_OPEN_WRITE 0x101u
+#define DEBUG_FS_OPEN_WRITE 0x301u
 
 static int32_t debug_fs_write_fd = -1;
 static char debug_fs_active_tmp[FX_Z63_DEBUG_FS_MAX_NAME + 24u];
