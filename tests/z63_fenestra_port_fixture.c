@@ -101,6 +101,20 @@ static uint32_t g_addable_calls, g_addable_code;
 uint32_t fx_test_z63_file_type = 0u;
 
 /* Satisfy port.c / menu.c / resources.c / fenestra_gate.c externs. */
+uint32_t fx_z63_directory_open(const char *path, int32_t *fd) {
+    (void)path;
+    if (fd) *fd = -1;
+    return 1u;
+}
+uint32_t fx_z63_directory_next(int32_t fd, void *entry) {
+    (void)fd;
+    (void)entry;
+    return UINT32_C(0x80000030);
+}
+uint32_t fx_z63_directory_close(int32_t fd) {
+    (void)fd;
+    return 0u;
+}
 int fx_card_port_boot_aborted(void) { return g_aborted; }
 int fx_card_port_card_mounted(void) { return g_mounted; }
 int fx_card_port_attachment_ready(void) { return 1; }
@@ -729,7 +743,7 @@ int main(void) {
     FxNativePage *fen_page = fx_z63_menu_page(2u, 0x7000u);
     assert(fen_page != &g_setup_page);
     FxNativeDescriptor *fen_desc = (FxNativeDescriptor *)(uintptr_t)fen_page->descriptor;
-    assert(fen_desc->count == 8u); /* Switch, Status, 4 categories, Restore, Back */
+    assert(fen_desc->count == 7u); /* Switch, Status, 4 categories, Restore (no Back row) */
     const uint16_t *txt = 0;
     uint32_t txt_bytes = 0u;
     FxNativeRow *fen_rows = (FxNativeRow *)(uintptr_t)fen_desc->rows;
@@ -760,8 +774,8 @@ int main(void) {
     assert(video_cat_page && video_cat_page != &g_setup_page);
     assert(focus_page && focus_page != &g_setup_page);
     assert(system_page && system_page != &g_setup_page);
-    assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 3u);
-    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 9u);
+    assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 2u);
+    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 11u);
     FxNativeMenu *video_cat = (FxNativeMenu *)video_cat_page;
     uint32_t og_row = category_row(video_cat, u"N-RAW Open Gate");
     assert(og_row != 0xffffffffu);
@@ -770,7 +784,7 @@ int main(void) {
     assert(row_select_cb(video_cat, og_row)(0) == 1u);
     assert(!fx_z63_item51_opengate_available(&state1, 6u));
     assert(((FxNativeDescriptor *)(uintptr_t)focus_page->descriptor)->count == 2u);
-    assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 3u);
+    assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 5u);
     assert(category_row((FxNativeMenu *)photo_page, u"RAW 画质") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)photo_page, u"像素位移合成") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)photo_page, u"高速连拍 RAW") != 0xffffffffu);
@@ -778,7 +792,7 @@ int main(void) {
     assert(category_row((FxNativeMenu *)video_cat_page, u"R3D NE 录制") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"H.265 码率") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)video_cat_page, u"自定义 3D LUT") != 0xffffffffu);
-    assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
+    assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") != 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"WAV 快门声") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"只读调试桥") != 0xffffffffu);
     {
@@ -831,7 +845,7 @@ int main(void) {
     fx_z63_menu_text(1, 3286, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Fenestra 总开关: 开启"));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"状态: 已启用 12/13 · MiSans"));
+    assert(u16_eq(txt, u"状态: 已启用 13/20 · MiSans"));
     fx_z63_menu_text(1, 3288, &txt, &txt_bytes);
     assert(u16_eq(txt, u"恢复默认设置"));
     fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
@@ -865,7 +879,7 @@ int main(void) {
     FxNativePage *vid_page = fx_z63_menu_page(2u, 0x010au);
     assert(vid_page && vid_page != &g_video_page);
     const FxNativeDescriptor *vid_desc = (const FxNativeDescriptor *)(uintptr_t)vid_page->descriptor;
-    assert(vid_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
+    assert(vid_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
     const FxNativeRow *vrows = (const FxNativeRow *)(uintptr_t)vid_desc->rows;
     assert(vrows[9].word[0] == 3291u && vrows[10].word[0] == 3290u &&
            vrows[11].word[0] == 3292u);
@@ -898,12 +912,13 @@ int main(void) {
     FxNativePage *video_page = fx_z63_menu_page(2u, 0x10au);
     assert(video_page && video_page != &g_video_page);
     FxNativeDescriptor *video_desc = (FxNativeDescriptor *)(uintptr_t)video_page->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
     FxNativeRow *video_rows = (FxNativeRow *)(uintptr_t)video_desc->rows;
     assert(video_rows[9].word[6] == 0x7f40u);
     assert(video_rows[10].word[6] == 0x7f41u);
     assert(video_rows[11].word[6] == 0x7f42u);
-    assert(video_rows[12].word[0] == g_video_rows[10].word[0]);
+    assert(video_rows[12].word[6] == 0x7f45u);
+    assert(video_rows[13].word[0] == g_video_rows[10].word[0]);
     FxNativeMenu *video_cat_menu = (FxNativeMenu *)video_cat_page;
     uint32_t h265_row = category_row(video_cat_menu, u"H.265 码率");
     assert(h265_row != 0xffffffffu);
@@ -912,10 +927,11 @@ int main(void) {
     assert(fx_z63_item51_select_h265(&state1, Z63_H265_TIER_60) == 0);
     assert(fx_z63_menu_page(2u, 0x7004u) == 0);
     video_desc = (FxNativeDescriptor *)(uintptr_t)fx_z63_menu_page(2u, 0x10au)->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 1u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
     video_rows = (FxNativeRow *)(uintptr_t)video_desc->rows;
     assert(video_rows[9].word[6] == 0x7f40u);
     assert(video_rows[10].word[6] == 0x7f42u);
+    assert(video_rows[11].word[6] == 0x7f45u);
     fx_z63_menu_text(1, (int32_t)video_cat_menu->rows[h265_row].word[0], &txt, &txt_bytes);
     assert(u16_eq(txt, u"H.265 码率: 关闭"));
     {
@@ -935,7 +951,7 @@ int main(void) {
     assert(fx_z63_item51_select_h265(&state1, Z63_H265_TIER_60) == 1);
     assert(fx_z63_menu_page(2u, 0x7004u) != 0);
     video_desc = (FxNativeDescriptor *)(uintptr_t)fx_z63_menu_page(2u, 0x10au)->descriptor;
-    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 2u);
+    assert(video_desc->count == FX_Z63_VIDEO_STOCK_ROWS + 3u);
 
     /* Disabling all video features removes those rows and restores stock video page. */
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_H265_QUALITY, 0) == Z63_GATE_OK);
@@ -944,6 +960,7 @@ int main(void) {
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_PRO_RES_CTRL, 0) == Z63_GATE_OK);
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_LOG_TYPE, 0) == Z63_GATE_OK);
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NLOG_NR, 0) == Z63_GATE_OK);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_3D_LUT, 0) == Z63_GATE_OK);
     assert(fx_z63_menu_page(2u, 0x10au) == fx_z63_page_original(2u, 0x10au));
     assert(fx_z63_menu_page(2u, 0x7004u) == 0);
     assert(fx_z63_menu_page(2u, 0x7005u) == 0);
@@ -968,6 +985,7 @@ int main(void) {
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_PRO_RES_CTRL, 1) == Z63_GATE_OK);
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_LOG_TYPE, 1) == Z63_GATE_OK);
     assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NLOG_NR, 1) == Z63_GATE_OK);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_3D_LUT, 1) == Z63_GATE_OK);
     assert(fx_z63_menu_page(2u, 0x10au) != fx_z63_page_original(2u, 0x10au));
     {
         const FxPlatform *platform = fx_z63_sdk_platform();
@@ -1007,7 +1025,7 @@ int main(void) {
     FxNativePage *bl_option_page = fx_z63_menu_page(2u, 0x700cu);
     assert(bl_option_page != 0 && bl_option_page != custom);
     FxNativeDescriptor *bl_desc = (FxNativeDescriptor *)(uintptr_t)bl_option_page->descriptor;
-    assert(bl_desc->count == 3u);
+    assert(bl_desc->count == 2u);
     const FxNativeRow *bl_rows = (const FxNativeRow *)(uintptr_t)bl_desc->rows;
     fx_z63_menu_text(1, (int32_t)bl_rows[0].word[0], &txt, &txt_bytes);
     assert(u16_eq(txt, u"✓ 关闭"));
