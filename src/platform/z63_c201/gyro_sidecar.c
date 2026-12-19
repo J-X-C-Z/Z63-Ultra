@@ -1,4 +1,5 @@
 #include "gyro_sidecar.h"
+#include "save_diag.h"
 #include "port.h"
 #include "../../card_boot_native.h"
 #include "fenestra_memory.h"
