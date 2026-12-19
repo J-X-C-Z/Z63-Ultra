@@ -319,6 +319,9 @@ static int host_feature_reset(void *ctx, const z63_extension_desc_t *desc)
     case Z63_FEATURE_3D_LUT:
         reset_item51_extension(port, FX_Z63_ITEM51_ALLOW_LUT3D);
         break;
+    case Z63_FEATURE_BLACKLEVEL:
+        atomic_store_explicit(&port->item51.blacklevel_stills, 0u, memory_order_release);
+        break;
     default:
         break;
     }

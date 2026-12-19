@@ -679,6 +679,7 @@ FEATURE_TOGGLE(toggle_af_overlay, Z63_FEATURE_AF_SUBJECT_OVERLAY)
 FEATURE_TOGGLE(toggle_pixel_shift, Z63_FEATURE_PIXEL_SHIFT)
 FEATURE_TOGGLE(toggle_photo_tools, Z63_FEATURE_PHOTO_TOOLS)
 FEATURE_TOGGLE(toggle_3d_lut, Z63_FEATURE_3D_LUT)
+FEATURE_TOGGLE(toggle_blacklevel, Z63_FEATURE_BLACKLEVEL)
 
 static uintptr_t feature_toggle_action(uint32_t id_code) {
     switch (id_code) {
@@ -708,6 +709,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_PIXEL_SHIFT: return (uintptr_t)toggle_pixel_shift;
     case Z63_FEATURE_PHOTO_TOOLS: return (uintptr_t)toggle_photo_tools;
     case Z63_FEATURE_3D_LUT: return (uintptr_t)toggle_3d_lut;
+    case Z63_FEATURE_BLACKLEVEL: return (uintptr_t)toggle_blacklevel;
     default: return 0u;
     }
 }
@@ -1039,7 +1041,8 @@ static int sync_layouts(FxZ63Menu *state) {
     if (enable_lut)
         feature_mask |= FX_Z63_VIDEO_FEATURE_LUT3D;
     const int enable_bl =
-        state->bl_installed && fx_z63_item51_master(&state->owner->item51);
+        state->bl_installed &&
+        fx_z63_fenestra_feature_allowed(state->owner, "black_level") != 0;
     const uint32_t combined = feature_mask |
                               (enable_va ? UINT32_C(0x100) : 0u) |
                               (enable_bl ? UINT32_C(0x200) : 0u) |
@@ -1941,6 +1944,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_PIXEL_SHIFT]     = {u"像素位移合成",   u"像素位移合成"},
         [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片工具扩展",   u"相片工具擴展"},
         [Z63_FEATURE_3D_LUT]          = {u"3D LUT",         u"3D LUT"},
+        [Z63_FEATURE_BLACKLEVEL]      = {u"黑电平闪烁修复", u"黑電平閃爍修復"},
     };
     if (id_code >= 1u && id_code < 32u && labels[id_code][li][0])
         return labels[id_code][li];

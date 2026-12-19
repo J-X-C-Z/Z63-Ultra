@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-#define Z63_FEATURE_CATALOG_COUNT 27u
+#define Z63_FEATURE_CATALOG_COUNT 28u
 
 enum z63_feature_code {
     Z63_FEATURE_BATTERY_GUARD = 1,
@@ -36,8 +36,9 @@ enum z63_feature_code {
     Z63_FEATURE_DESQUEEZE = 23,
     Z63_FEATURE_DEBUG_BRIDGE = 24,
     Z63_FEATURE_PIXEL_SHIFT = 25,
+    Z63_FEATURE_NRAW_OPENGATE = 26,
     Z63_FEATURE_3D_LUT = 27,
-    Z63_FEATURE_NRAW_OPENGATE = 26
+    Z63_FEATURE_BLACKLEVEL = 28
 };
 
 const z63_extension_desc_t *z63_feature_catalog(size_t *count);
