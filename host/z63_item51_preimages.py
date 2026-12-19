@@ -57,6 +57,8 @@ WINDOWS = (
     ("nraw.callers", 0x40E67880, 0x1F0, "910eaca852d9a3333735ba18090101abc4ef643ca28604463001dbb65d5b8828"),
     ("nraw.budget", 0x40E67D0C, 0x2E0, "575d82233eed885b9770ad8c7b6d74a794b74cf78ba05a3bdc56b2a702fb93f3"),
     ("nraw.factor", 0x45501514, 0x24, "e7ffc24dceb03a023f83023118c287d551b7aa0cb8d986b15d1c72201eec2f6d"),
+    ("nraw.row_copy", 0x40D22220, 0x48, "4fce09ec91289d9f42482e6006c4514cc83206a8f965bc1bb4c6bbb9f505c495"),
+    ("nraw.row_table", 0x42B723B0, 0x450, "9c268a49ad67c335624fbe073f83e7ec69f3f7f00c97935cb182bde79417b34d"),
     ("desq.window_leaf", 0x411894D8, 0x64, "9328fb8fcd6ec5bf94cb9db70e6d4b19b2ab2e80146e0be227f8e4106742cad1"),
     ("desq.view", 0x40F1B700, 0x3E0, "59580540c3275e0c6c6c88930ef03c9be3e06fbb8c2a47cbfb08e6a3c79ae288"),
     ("desq.window_builder", 0x40F1E0E0, 0x90, "8454bc5f8530c5d7455f558679089e03c71fc8b9d250b11393bb2e0c8b1da73c"),

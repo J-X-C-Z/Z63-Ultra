@@ -134,6 +134,10 @@ RECORD_ROUTES = (
 NRAW_ROUTES = (
     (0x40e678c4, 0x94000112, 1, 'fx_z63_nraw_budget_gate'),
     (0x40e67a4c, 0x940000b0, 1, 'fx_z63_nraw_budget_gate'),
+    (0x40d2225c, 0xf9000a68, 0, 'fx_z63_nraw_row_store_gate'),
+)
+NRAW_FLAGS = (
+    '--defsym=fx_z63_r3d_row_epilog=0x40d22260',
 )
 
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
@@ -455,7 +459,7 @@ def nraw_routes(original):
     routes = []
     for site, before, link, gate in NRAW_ROUTES:
         if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
-            raise ValueError(f'Z6III C2.01 N-RAW budget preimage differs at {site:#x}')
+            raise ValueError(f'Z6III C2.01 N-RAW preimage differs at {site:#x}')
         routes.append((site, before, link, gate, False))
     return routes
 
@@ -624,6 +628,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     routes.extend(movie_trace_routes(original))
     flags.extend(MOVIE_TRACE_FLAGS)
     routes.extend(nraw_routes(original))
+    flags.extend(NRAW_FLAGS)
     if h265_quality:
         routes.extend(h265_routes(original))
         flags.extend(H265_FLAGS)

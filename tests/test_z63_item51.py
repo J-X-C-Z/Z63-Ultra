@@ -13,6 +13,25 @@ import z63_item51_preimages as preimages  # noqa: E402
 
 
 class Item51Tests(unittest.TestCase):
+    def test_nraw_remaining_time_row_preimage_and_route(self):
+        windows = {name: (address, size, digest)
+                   for name, address, size, digest in preimages.WINDOWS}
+        self.assertEqual(windows["nraw.row_copy"], (
+            0x40D22220, 0x48,
+            "4fce09ec91289d9f42482e6006c4514cc83206a8f965bc1bb4c6bbb9f505c495",
+        ))
+        self.assertEqual(windows["nraw.row_table"], (
+            0x42B723B0, 0x450,
+            "9c268a49ad67c335624fbe073f83e7ec69f3f7f00c97935cb182bde79417b34d",
+        ))
+        sys.path.insert(0, str(ROOT / "host"))
+        from build_z63_card_port import NRAW_FLAGS, NRAW_ROUTES
+        self.assertIn(
+            (0x40D2225C, 0xF9000A68, 0, "fx_z63_nraw_row_store_gate"),
+            NRAW_ROUTES,
+        )
+        self.assertIn("--defsym=fx_z63_r3d_row_epilog=0x40d22260", NRAW_FLAGS)
+
     def test_desqueeze_master_layout_and_preimage_flags(self):
         compiler = shutil.which("clang") or shutil.which("gcc")
         self.assertIsNotNone(compiler, "Clang or GCC is required")
