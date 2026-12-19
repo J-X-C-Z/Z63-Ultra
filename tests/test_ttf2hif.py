@@ -85,10 +85,9 @@ class FontFallbackTest(unittest.TestCase):
                 glyphs[mapping[han_cp]],
                 hif.encode_hif_glyph([[(0, 0, 1), (2048, 0, 1), (2048, 1024, 1)]], 2048),
             )
-            self.assertEqual(
-                glyphs[mapping[ascii_cp]],
-                hif.encode_hif_glyph([[(0, 0, 1), (1024, 0, 1), (1024, 1024, 1)]], 1024),
-            )
+            ascii_width, _ = hif.hif_glyph_box(glyphs[mapping[ascii_cp]])
+            self.assertGreater(ascii_width, 900)
+            self.assertLessEqual(ascii_width, 992)
 
     def test_round_trip_priority_and_metrics(self):
         primary_cp, stock_cp, first_cp, later_cp, missing_cp, other_missing = range(0x4E01, 0x4E07)

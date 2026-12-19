@@ -35,10 +35,14 @@ EXTRA_UI_CHARS = (
     "\u3000\ufffd"
 )
 
-# Stock fid=0x12 uses fixed halfwidth cells in playback and HUD labels.
+# Stock fid=0x02 uses fixed 1024-unit cells for ASCII. Calibrate glyph ink
+# separately because MiSans' proportional punctuation widths vary widely.
 STOCK_HALF_ADV = 1024
-ASCII_DIGIT_X_SCALE = 0.78
-ASCII_HALF_X_SCALE = 0.80
+ASCII_UPPER_X_SCALE = 0.75
+ASCII_LOWER_X_SCALE = 0.76
+ASCII_DIGIT_X_SCALE = 0.87
+ASCII_SYMBOL_X_SCALE = 1.0
+ASCII_CELL_PAD = 32
 
 # Stock fid=0x02 header constants (Nikon HIF v1.0.2).
 HIF_ASCENDER = 1760
@@ -158,6 +162,44 @@ def extract_stock_fid2(eg_path: Path) -> Tuple[Dict[int, int], Dict[int, bytes]]
         raise ValueError("Stock fid=0x02 PUA icons must have simple glyphs")
 
     return cp_to_gid, stock_blobs
+
+
+def hif_glyph_box(blob: bytes) -> Tuple[int, int]:
+    """Return (ink width, xMin) from a simple HIF glyph header."""
+    flags = struct.unpack_from("<H", blob, 0)[0]
+    if flags & 1 or flags & 8:
+        return 0, 0
+    cursor = 2
+    if flags & 2:
+        cursor += 2
+    if ((flags >> 7) & 3) == 3:
+        cursor += 2
+    if ((flags >> 5) & 3) == 3:
+        cursor += 2
+    metric_count = 4 if (flags & 0x400) else 6
+    if cursor + metric_count * 2 > len(blob):
+        raise ValueError("Truncated HIF glyph metrics")
+    vals = struct.unpack_from(f"<{metric_count}h", blob, cursor)
+    return vals[0], vals[2]
+
+
+def extract_hif_codepoints(path: Path) -> set[int]:
+    data = Path(path).read_bytes()
+    if len(data) < 52 or data[:4] != b"hif\x01":
+        raise ValueError(f"{path}: invalid HIF header")
+    flags = struct.unpack_from("<H", data, 6)[0]
+    cmap, loca, _glyf = struct.unpack_from("<III", data, 0x28)
+    header = cmap + (0x10 if flags & 6 else 0)
+    count = struct.unpack_from("<H", data, header)[0]
+    if header + 2 + 6 * count > loca:
+        raise ValueError(f"{path}: cmap overlaps loca")
+    cps: set[int] = set()
+    for cp, _gid, cnt in struct.iter_unpack(
+            "<HHH", data[header + 2:header + 2 + 6 * count]):
+        if cp == 0 and cnt == 0:
+            continue
+        cps.update(range(cp, cp + cnt))
+    return cps
 
 
 def collect_ui_codepoints(scan_dirs: Iterable[Path]) -> List[int]:
@@ -329,7 +371,13 @@ def build_notdef_glyph() -> bytes:
 
 
 def convert_ttf_glyph(
-    tt: TTFont, glyph_name: str, y_shift: Optional[int], *, cp: int, x_scale: float
+    tt: TTFont,
+    glyph_name: str,
+    y_shift: Optional[int],
+    *,
+    cp: int,
+    x_scale: float,
+    stock_box: Optional[Tuple[int, int]] = None,
 ) -> bytes:
     """Decompose a TrueType glyph and normalize to the HIF's 2048-unit EM."""
     glyf_table = tt["glyf"]
@@ -339,22 +387,38 @@ def convert_ttf_glyph(
     if y_shift is None:
         y_shift = Y_SHIFT_DEFAULT if upm == HIF_EM_H else 0
     raw_adv = hmtx[glyph_name][0] * em_scale
+    g = glyf_table[glyph_name]
+    coords, end_pts, flags = g.getCoordinates(glyf_table)
+
+    is_ascii = 0x20 <= cp <= 0x7E
     is_digit = 0x30 <= cp <= 0x39
-    is_half = 0x20 <= cp <= 0x7E or cp in HALFWIDTH_EXTRA_CPS
+    is_upper = 0x41 <= cp <= 0x5A
+    is_lower = 0x61 <= cp <= 0x7A
+    is_half = is_ascii or cp in HALFWIDTH_EXTRA_CPS
     sx_rel = x_scale
-    if is_digit:
+    exact_stock_box: Optional[Tuple[int, int]] = None
+    if is_ascii and not chr(cp).isalnum() and stock_box and stock_box[0] > 0 and coords:
+        raw_xs = [pt[0] for pt in coords]
+        natural_width = (max(raw_xs) - min(raw_xs)) * em_scale * x_scale
+        if natural_width > 0:
+            sx_rel = x_scale * stock_box[0] / natural_width
+            exact_stock_box = stock_box
+        hadv = STOCK_HALF_ADV
+    elif is_digit:
         hadv = STOCK_HALF_ADV
         sx_rel *= ASCII_DIGIT_X_SCALE
+    elif is_upper:
+        hadv = STOCK_HALF_ADV
+        sx_rel *= ASCII_UPPER_X_SCALE
+    elif is_lower:
+        hadv = STOCK_HALF_ADV
+        sx_rel *= ASCII_LOWER_X_SCALE
     elif is_half:
-        sx_rel *= ASCII_HALF_X_SCALE
-        if raw_adv * sx_rel > STOCK_HALF_ADV:
-            sx_rel = STOCK_HALF_ADV / raw_adv
-        hadv = min(STOCK_HALF_ADV, round(raw_adv * sx_rel))
+        hadv = STOCK_HALF_ADV
+        sx_rel *= ASCII_SYMBOL_X_SCALE
     else:
         hadv = round(raw_adv * sx_rel)
     sx = em_scale * sx_rel
-    g = glyf_table[glyph_name]
-    coords, end_pts, flags = g.getCoordinates(glyf_table)
     if len(end_pts) == 0 or len(coords) == 0:
         return encode_hif_glyph([], hadv)
 
@@ -369,12 +433,16 @@ def convert_ttf_glyph(
             contour.append((x, y, on))
         contours.append(contour)
         start = end + 1
-    if is_half:
+    if is_half and contours:
         xs = [x for contour in contours for x, _, _ in contour]
         xmin, xmax = min(xs), max(xs)
-        if is_digit or xmin < 0 or xmax > hadv:
+        if exact_stock_box:
+            shift = exact_stock_box[1] - xmin
+            contours = [[(x + shift, y, on) for x, y, on in contour]
+                        for contour in contours]
+        else:
             width = xmax - xmin
-            max_width = max(1, hadv - 32)
+            max_width = max(1, hadv - ASCII_CELL_PAD)
             if width > max_width:
                 midpoint = (xmin + xmax) / 2
                 fit = max_width / width
@@ -454,14 +522,22 @@ def build_zh_cn_hif(
     fallback_ttf_paths: Iterable[Path] = (),
     *,
     x_scale: float = 1.0,
+    preserve_hif_path: Optional[Path] = None,
 ) -> dict:
     """Build ZH_CN.HIF and return statistics."""
     if not math.isfinite(x_scale) or x_scale <= 0:
         raise ValueError("x_scale must be finite and positive")
     stock_cp_gid, stock_blobs = extract_stock_fid2(eg_path)
+    stock_ascii_boxes = {
+        cp: hif_glyph_box(blob)
+        for cp, blob in stock_blobs.items()
+        if 0x20 <= cp <= 0x7E
+    }
 
     target_cps = set(range(0x20, 0x7F))
     target_cps.update(stock_cp_gid.keys())
+    if preserve_hif_path is not None:
+        target_cps.update(extract_hif_codepoints(preserve_hif_path))
     if tier == "ui":
         target_cps.update(collect_ui_codepoints(scan_dirs))
     else:
@@ -493,7 +569,10 @@ def build_zh_cn_hif(
             if cp in STOCK_PUA_CPS:
                 blob = stock_blobs[cp]
             elif name and name != primary_notdef:
-                blob = convert_ttf_glyph(primary, name, y_shift, cp=cp, x_scale=x_scale)
+                blob = convert_ttf_glyph(
+                    primary, name, y_shift, cp=cp, x_scale=x_scale,
+                    stock_box=stock_ascii_boxes.get(cp),
+                )
             elif cp in stock_blobs:
                 blob = stock_blobs[cp]
                 stock_fallback += 1
@@ -581,6 +660,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     ap.add_argument("--y-shift", type=int)
     ap.add_argument("--x-scale", type=float, default=1.0)
+    ap.add_argument("--preserve-hif", type=Path,
+                    help="Preserve every codepoint present in an existing HIF")
     ap.add_argument("--tier", choices=("ui", "l1", "full"), default="ui")
     ap.add_argument("--scan-dir", type=Path, action="append", default=[])
     args = ap.parse_args()
@@ -588,7 +669,7 @@ def main() -> int:
     scan_dirs = tuple(args.scan_dir) if args.scan_dir else DEFAULT_SCAN_DIRS
     stats = build_zh_cn_hif(
         args.ttf, args.eg, args.out, args.y_shift, args.tier, scan_dirs, args.fallback_ttf,
-        x_scale=args.x_scale,
+        x_scale=args.x_scale, preserve_hif_path=args.preserve_hif,
     )
     print(f"Wrote {stats['out_path']} ({stats['total_bytes']} bytes, {stats['total_bytes']/1024/1024:.2f} MiB, tier={args.tier})")
     print(f"Glyphs: {stats['num_glyphs']} (codepoints={stats['num_codepoints']}, PUA kept={stats['pua_kept']})")
