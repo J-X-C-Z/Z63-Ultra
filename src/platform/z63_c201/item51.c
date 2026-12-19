@@ -145,7 +145,8 @@ int fx_z63_item51_select_lut3d_strength(FxZ63PortState *port, uint32_t strength)
 }
 
 int fx_z63_item51_select_lut3d_route(FxZ63PortState *port, uint32_t route) {
-    if (!feature_selectable(port, FX_Z63_ITEM51_ALLOW_LUT3D) ||
+    if ((!feature_selectable(port, FX_Z63_ITEM51_ALLOW_VIEW_ASSIST) &&
+         !feature_selectable(port, FX_Z63_ITEM51_ALLOW_LUT3D)) ||
         route >= FX_Z63_LUT3D_ROUTE_COUNT) return 0;
     atomic_store_explicit(&port->item51.lut3d_route, route, memory_order_release);
     return 1;
@@ -425,7 +426,8 @@ int fx_z63_item51_lut3d_strength(const FxZ63PortState *port, uint32_t *strength)
 
 int fx_z63_item51_lut3d_route(const FxZ63PortState *port, uint32_t *route) {
     if (!port || !route ||
-        !fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_LUT3D))
+        (!fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_VIEW_ASSIST) &&
+         !fx_z63_item51_feature_allowed(&port->item51, FX_Z63_ITEM51_ALLOW_LUT3D)))
         return 0;
     uint32_t value = atomic_load_explicit(&port->item51.lut3d_route, memory_order_acquire);
     if (value >= FX_Z63_LUT3D_ROUTE_COUNT) return 0;
