@@ -427,6 +427,11 @@ static void test_preimage(void) {
     assert(fx_card_port_preimage_check() == FX_OK);
 }
 
+static int allow_opengate(const z63_fenestra_adapter_t *adapter, const char *id) {
+    (void)adapter;
+    return strcmp(id, "nraw_opengate") == 0;
+}
+
 static void test_opengate_state(void) {
     FxZ63PortState *p = &host_port;
     memset(p, 0, sizeof(*p));
@@ -435,7 +440,12 @@ static void test_opengate_state(void) {
     fx_z63_item51_init(&p->item51);
     atomic_store_explicit(&p->item51.master, FX_Z63_MASTER_ON, memory_order_release);
 
+    assert(!fx_z63_item51_opengate_available(p, 6u));
+    atomic_store_explicit(&p->fenestra_gate_enforced, 1u, memory_order_release);
+    assert(!fx_z63_item51_opengate_available(p, 6u));
+    p->fenestra_allowed_fn = allow_opengate;
     assert(fx_z63_item51_opengate_row_allowed(p, 6u, 0x3192u));
+    assert(!fx_z63_item51_select_nraw(p, FX_Z63_NRAW_HIGH));
     assert(!fx_z63_item51_opengate_row_allowed(p, 6u, 0x3190u));
     assert(!fx_z63_item51_opengate_row_allowed(p, 6u, 0x3191u));
     assert(!fx_z63_item51_opengate_row_allowed(p, 2u, 0x3192u));

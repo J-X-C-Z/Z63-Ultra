@@ -198,6 +198,9 @@ static int host_feature_rollback(void *ctx, const z63_extension_desc_t *desc)
     case Z63_FEATURE_PIXEL_SHIFT:
         fx_z63_pixel_shift_reset(port);
         break;
+    case Z63_FEATURE_NRAW_OPENGATE:
+        fx_z63_item51_clear_opengate(port);
+        break;
     case Z63_FEATURE_DEBUG_BRIDGE:
         if (fx_z63_debug_revoke)
             fx_z63_debug_revoke(port);
@@ -335,7 +338,8 @@ static int host_state_load(void *ctx, int *out_master_on,
         if (rec.crc32 != expected_crc)
             return Z63_GATE_ERR_STATE;
         *out_master_on = rec.master_on != 0u ? 1 : 0;
-        *out_enabled_mask = UINT32_MAX;
+        /* FXGT1 predates the independently opt-in Open Gate bit. */
+        *out_enabled_mask = UINT32_C(0x01ffffff);
         return 1;
     }
     return Z63_GATE_ERR_STATE;
@@ -451,6 +455,9 @@ int fx_z63_fenestra_gate_set_master(FxZ63PortState *port, int on)
 {
     if (!port || !atomic_load_explicit(&port->fenestra_booted, memory_order_acquire))
         return Z63_GATE_ERR_INVALID;
+    if (fx_z63_item51_record_busy() &&
+        z63_fenestra_adapter_feature_allowed(&port->fenestra_adapter, "nraw_opengate"))
+        return Z63_GATE_ERR_STATE;
     int rc = z63_fenestra_adapter_set_master(&port->fenestra_adapter, on);
     sync_port_mirrors(port);
     fx_z63_menu_sync_projection(port);
@@ -468,6 +475,8 @@ int fx_z63_fenestra_gate_set_feature(FxZ63PortState *port, uint32_t id_code, int
 {
     if (!port || !atomic_load_explicit(&port->fenestra_booted, memory_order_acquire))
         return Z63_GATE_ERR_INVALID;
+    if (id_code == Z63_FEATURE_NRAW_OPENGATE && fx_z63_item51_record_busy())
+        return Z63_GATE_ERR_STATE;
     int rc = z63_fenestra_adapter_set_feature(&port->fenestra_adapter, id_code, on);
     sync_port_mirrors(port);
     fx_z63_menu_sync_projection(port);
@@ -485,6 +494,9 @@ int fx_z63_fenestra_gate_restore_factory(FxZ63PortState *port)
 {
     if (!port || !atomic_load_explicit(&port->fenestra_booted, memory_order_acquire))
         return Z63_GATE_ERR_INVALID;
+    if (fx_z63_item51_record_busy() &&
+        z63_fenestra_adapter_feature_allowed(&port->fenestra_adapter, "nraw_opengate"))
+        return Z63_GATE_ERR_STATE;
     int rc = z63_fenestra_adapter_restore_factory(&port->fenestra_adapter);
     fx_z63_item51_clear_opengate(port);
     if (fx_z63_prores_master_off)

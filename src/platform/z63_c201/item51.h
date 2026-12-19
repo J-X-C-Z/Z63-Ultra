@@ -143,6 +143,7 @@ int fx_z63_item51_select_view_assist(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_blacklevel(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_af_overlay(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_qualify_opengate_50p(struct FxZ63PortState *, int);
+int fx_z63_item51_opengate_available(const struct FxZ63PortState *, uint32_t file_type);
 int fx_z63_item51_select_opengate(struct FxZ63PortState *, uint32_t, uint32_t);
 int fx_z63_item51_choose_opengate_row(struct FxZ63PortState *, uint32_t, uint32_t);
 void fx_z63_item51_clear_opengate(struct FxZ63PortState *);

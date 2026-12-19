@@ -662,6 +662,20 @@ int main(void) {
     assert(fx_z63_fenestra_gate_boot(&state1) == Z63_GATE_OK);
     assert(state1.fenestra_master_on == 1u);
     assert(fx_z63_item51_master(&state1.item51) == 1);
+    assert(!fx_z63_fenestra_gate_feature_enabled(&state1, Z63_FEATURE_NRAW_OPENGATE));
+    assert(!fx_z63_item51_opengate_available(&state1, 6u));
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NRAW_OPENGATE, 1) == Z63_GATE_OK);
+    assert(fx_z63_item51_choose_opengate_row(&state1, 6u, 0x319bu));
+    fx_test_z63_movie_state = 1u;
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NRAW_OPENGATE, 0) == Z63_GATE_ERR_STATE);
+    assert(fx_z63_fenestra_gate_set_master(&state1, 0) == Z63_GATE_ERR_STATE);
+    assert(fx_z63_fenestra_gate_restore_factory(&state1) == Z63_GATE_ERR_STATE);
+    assert(fx_z63_item51_opengate(&state1, 6u, 0, 0));
+    fx_test_z63_movie_state = 0u;
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NRAW_OPENGATE, 0) == Z63_GATE_OK);
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NRAW_OPENGATE, 1) == Z63_GATE_OK);
+    assert(!fx_z63_item51_opengate(&state1, 6u, 0, 0));
+    assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_NRAW_OPENGATE, 0) == Z63_GATE_OK);
     /* Bug C: first boot arms the debug bridge and opens the PTP endpoint. */
     assert(fx_z63_fenestra_feature_allowed(&state1, "debug_bridge") == 1);
     assert(state1.debug.enabled == 1u);
@@ -708,7 +722,14 @@ int main(void) {
     assert(focus_page && focus_page != &g_setup_page);
     assert(system_page && system_page != &g_setup_page);
     assert(((FxNativeDescriptor *)(uintptr_t)photo_page->descriptor)->count == 3u);
-    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 8u);
+    assert(((FxNativeDescriptor *)(uintptr_t)video_cat_page->descriptor)->count == 9u);
+    FxNativeMenu *video_cat = (FxNativeMenu *)video_cat_page;
+    uint32_t og_row = category_row(video_cat, u"N-RAW Open Gate");
+    assert(og_row != 0xffffffffu);
+    assert(row_select_cb(video_cat, og_row)(0) == 1u);
+    assert(fx_z63_item51_opengate_available(&state1, 6u));
+    assert(row_select_cb(video_cat, og_row)(0) == 1u);
+    assert(!fx_z63_item51_opengate_available(&state1, 6u));
     assert(((FxNativeDescriptor *)(uintptr_t)focus_page->descriptor)->count == 2u);
     assert(((FxNativeDescriptor *)(uintptr_t)system_page->descriptor)->count == 3u);
     assert(category_row((FxNativeMenu *)photo_page, u"RAW 画质") == 0xffffffffu);
@@ -747,7 +768,7 @@ int main(void) {
     fx_z63_menu_text(1, 3286, &txt, &txt_bytes);
     assert(u16_eq(txt, u"Fenestra 总开关: 开启"));
     fx_z63_menu_text(1, 3287, &txt, &txt_bytes);
-    assert(u16_eq(txt, u"状态: 已启用 12/12 · MiSans"));
+    assert(u16_eq(txt, u"状态: 已启用 12/13 · MiSans"));
     fx_z63_menu_text(1, 3288, &txt, &txt_bytes);
     assert(u16_eq(txt, u"恢复默认设置"));
     fx_z63_menu_text(1, (int32_t)FX_Z63_AF_OVERLAY_TEXT_BASE, &txt, &txt_bytes);
@@ -1183,6 +1204,7 @@ int main(void) {
     assert(fx_z63_fenestra_feature_allowed(&legacy, "nraw_tier") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "desqueeze") == 1);
     assert(fx_z63_fenestra_feature_allowed(&legacy, "debug_bridge") == 1);
+    assert(!fx_z63_fenestra_gate_feature_enabled(&legacy, Z63_FEATURE_NRAW_OPENGATE));
     assert(g_gate_cfg_len == 20u && memcmp(g_gate_cfg, "FXGT2\0\0", 8u) == 0);
 
     /* 7. Persistence save/readback host negative cases and normal round trip. */

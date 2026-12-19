@@ -309,7 +309,8 @@ int z63_extension_gate_register(z63_extension_gate_t *gate,
     zero_bytes(entry, (uint32_t)sizeof(*entry));
     entry->desc = *desc;
     entry->registered = 1u;
-    gate->enabled_mask |= feature_bit(index);
+    if (!(desc->flags & Z63_EXT_FLAG_DEFAULT_OFF))
+        gate->enabled_mask |= feature_bit(index);
 
     if (gate->booted) {
         gate->last_result = 0;
@@ -423,8 +424,11 @@ int z63_extension_gate_restore_factory(z63_extension_gate_t *gate)
     for (uint32_t i = gate->count; i-- > 0u;) {
         (void)cleanup_row(gate, i);
     }
+    gate->enabled_mask = 0u;
     for (uint32_t i = gate->count; i-- > 0u;) {
         z63_extension_entry_t *entry = &gate->entries[i];
+        if (!(entry->desc.flags & Z63_EXT_FLAG_DEFAULT_OFF))
+            gate->enabled_mask |= feature_bit(i);
         int result = gate->port.feature_rollback(gate->port.ctx, &entry->desc);
         entry->last_rollback_result = result;
         if (result < 0) {
@@ -441,7 +445,6 @@ int z63_extension_gate_restore_factory(z63_extension_gate_t *gate)
         entry->armed = 0u;
     }
     gate->armed_mask = 0u;
-    gate->enabled_mask = registered_mask(gate);
     gate->master_on = 0;
     gate->booted = 1;
     (void)save_state(gate);

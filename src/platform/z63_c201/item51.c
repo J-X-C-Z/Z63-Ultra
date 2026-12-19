@@ -144,6 +144,12 @@ static uint32_t row_kind(uint32_t row) {
     return 0u;
 }
 
+int fx_z63_item51_opengate_available(const FxZ63PortState *port, uint32_t file_type) {
+    return port && file_type == 6u && fx_z63_item51_master(&port->item51) &&
+        atomic_load_explicit(&port->fenestra_gate_enforced, memory_order_acquire) &&
+        feature_allowed(port, "nraw_opengate");
+}
+
 int fx_z63_item51_qualify_opengate_50p(FxZ63PortState *port, int allowed) {
     if (!port) return 0;
     atomic_store_explicit(&port->item51.opengate_50p_qualified,
@@ -157,7 +163,7 @@ int fx_z63_item51_qualify_opengate_50p(FxZ63PortState *port, int allowed) {
 }
 
 int fx_z63_item51_select_opengate(FxZ63PortState *port, uint32_t kind, uint32_t rate) {
-    if (!selectable(port, "nraw_opengate") ||
+    if (!fx_z63_item51_opengate_available(port, 6u) || fx_z63_item51_record_busy() ||
         (kind != FX_Z63_NRAW_OPENGATE_4K && kind != FX_Z63_NRAW_OPENGATE_6K) ||
         !opengate_rate_allowed(&port->item51, rate))
         return 0;
@@ -175,9 +181,7 @@ void fx_z63_item51_clear_opengate(FxZ63PortState *port) {
 
 int fx_z63_item51_choose_opengate_row(FxZ63PortState *port, uint32_t file_type,
                                       uint32_t row) {
-    if (!port || !fx_z63_item51_master(&port->item51) ||
-        !feature_allowed(port, "nraw_opengate") || file_type != 6u ||
-        fx_z63_item51_record_busy())
+    if (!fx_z63_item51_opengate_available(port, file_type) || fx_z63_item51_record_busy())
         return 0;
     uint32_t kind = row_kind(row), rate = row_rate(row);
     if (!kind || !opengate_rate_allowed(&port->item51, rate)) {
@@ -189,8 +193,7 @@ int fx_z63_item51_choose_opengate_row(FxZ63PortState *port, uint32_t file_type,
 
 int fx_z63_item51_opengate(const FxZ63PortState *port, uint32_t file_type,
                            uint32_t *kind, uint32_t *rate) {
-    if (!port || file_type != 6u || !fx_z63_item51_master(&port->item51) ||
-        !feature_allowed(port, "nraw_opengate"))
+    if (!fx_z63_item51_opengate_available(port, file_type))
         return 0;
     uint32_t k = atomic_load_explicit(&port->item51.opengate_kind, memory_order_acquire);
     uint32_t r = atomic_load_explicit(&port->item51.opengate_rate, memory_order_acquire);
@@ -204,8 +207,7 @@ int fx_z63_item51_opengate(const FxZ63PortState *port, uint32_t file_type,
 
 int fx_z63_item51_opengate_row_allowed(const FxZ63PortState *port, uint32_t file_type,
                                        uint32_t row) {
-    if (!port || file_type != 6u || !fx_z63_item51_master(&port->item51) ||
-        !feature_allowed(port, "nraw_opengate"))
+    if (!fx_z63_item51_opengate_available(port, file_type))
         return 0;
     uint32_t kind = row_kind(row), rate = row_rate(row);
     return kind && opengate_rate_allowed(&port->item51, rate);
