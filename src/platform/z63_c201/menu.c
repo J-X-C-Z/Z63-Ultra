@@ -757,6 +757,7 @@ FEATURE_TOGGLE(toggle_log_type, Z63_FEATURE_LOG_TYPE)
 FEATURE_TOGGLE(toggle_view_assist, Z63_FEATURE_VIEW_ASSIST)
 FEATURE_TOGGLE(toggle_desqueeze, Z63_FEATURE_DESQUEEZE)
 FEATURE_TOGGLE(toggle_debug_bridge, Z63_FEATURE_DEBUG_BRIDGE)
+FEATURE_TOGGLE(toggle_card_write, Z63_FEATURE_CARD_WRITE)
 FEATURE_TOGGLE(toggle_af_overlay, Z63_FEATURE_AF_SUBJECT_OVERLAY)
 FEATURE_TOGGLE(toggle_pixel_shift, Z63_FEATURE_PIXEL_SHIFT)
 FEATURE_TOGGLE(toggle_photo_tools, Z63_FEATURE_PHOTO_TOOLS)
@@ -789,6 +790,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_VIEW_ASSIST: return (uintptr_t)toggle_view_assist;
     case Z63_FEATURE_DESQUEEZE: return (uintptr_t)toggle_desqueeze;
     case Z63_FEATURE_DEBUG_BRIDGE: return (uintptr_t)toggle_debug_bridge;
+    case Z63_FEATURE_CARD_WRITE: return (uintptr_t)toggle_card_write;
     case Z63_FEATURE_AF_SUBJECT_OVERLAY: return (uintptr_t)toggle_af_overlay;
     case Z63_FEATURE_PIXEL_SHIFT: return (uintptr_t)toggle_pixel_shift;
     case Z63_FEATURE_PHOTO_TOOLS: return (uintptr_t)toggle_photo_tools;
@@ -2044,6 +2046,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_AF_SUBJECT_OVERLAY] = {u"单点 AF 主体叠加", u"單點 AF 主體疊加"},
         [Z63_FEATURE_DESQUEEZE]       = {u"变形反挤压监看", u"變形反擠壓顯示"},
         [Z63_FEATURE_DEBUG_BRIDGE]    = {u"只读调试桥",     u"安全偵錯橋"},
+        [Z63_FEATURE_CARD_WRITE]      = {u"Card write",     u"Card write"},
         [Z63_FEATURE_PIXEL_SHIFT]     = {u"像素位移合成",   u"像素位移合成"},
         [Z63_FEATURE_PHOTO_TOOLS]     = {u"照片画幅与格式", u"相片畫幅與格式"},
         [Z63_FEATURE_3D_LUT]          = {u"自定义 3D LUT",  u"卡上 3D LUT"},
@@ -2096,6 +2099,8 @@ static const uint16_t *ext_feature_help(uint32_t id_code, uint32_t li) {
                                          u"變形按倍率改變屏幕顯示"},
         [Z63_FEATURE_DEBUG_BRIDGE]    = {u"USB/PTP只读查看，写入会被拒绝",
                                          u"USB/PTP只可查看，不改設定"},
+        [Z63_FEATURE_CARD_WRITE]      = {u"Card writes: default OFF",
+                                         u"Card writes: default OFF"},
         [Z63_FEATURE_NRAW_OPENGATE]   = {u"启用N-RAW 3:2片门全开录制选项",
                                          u"啟用N-RAW 3:2片門全開選項"},
         [Z63_FEATURE_3D_LUT]          = {u"用卡上LUT给视频监看或录制套色",

@@ -210,6 +210,13 @@ static const z63_extension_desc_t k_catalog[Z63_FEATURE_CATALOG_COUNT] = {
         Z63_EXT_FLAG_DEFAULT_OFF,
         Z63_MENU_AREA_PHOTO, 0u, 0, 0u, 0u, 0u,
         Z63_CATEGORY_PHOTO
+    },
+    {
+        Z63_FEATURE_CARD_WRITE, "card_write", "z63.debug.bridge",
+        "system.debug.bridge.card_write", Z63_EXT_KIND_DIAGNOSTIC,
+        Z63_EXT_FLAG_DEFAULT_OFF,
+        Z63_MENU_AREA_NONE, 0u, 0, 0u, 0u, 0u,
+        Z63_CATEGORY_SYSTEM
     }
 };
 

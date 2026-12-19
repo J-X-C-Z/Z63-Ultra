@@ -69,6 +69,14 @@ JOURNAL_CALLS = (
     ('write', 0x402e37e0, 108, 'e8e49a316f3abbed4a947956b84e085a1b2e1509a9fbe8dca0484204b8e77d13'),
     ('remove', 0x402e673c, 72, '26cd8246cea1c8210cf8cf032804c52086f088f946a0f5f7e75492cbd3753beb'),
 )
+CARD_FS_CALLS = (
+    ('fx_z63_pixel_card_rename', 0x402e66ec, 80, '86b493d0628fd8bd3ba8d5849828408fd30595d5eda7bf5babc774630032ce56'),
+    ('fx_z63_card_mkdir', 0x402e68cc, 72, 'b448e77f4f4da4a5b3b5ef58d40d87897a81c13fd61fe439fa3538a585778828'),
+    ('fx_z63_card_seek64', 0x402e38bc, 112, '560b6277f021162c9d7e403f5e965a8669b9c0fdc8cd9ad29d4dcb6d33446f78'),
+    ('directory_open', 0x402e695c, 80, 'c90d4e109d475c9a51ae5247599d96fab8a105b448b7a07726df4744ec72722c'),
+    ('directory_next', 0x402e6a0c, 80, '201f324f80a8ab463984db55c5fea5a0c0224070124917fa85a012a39d848d15'),
+    ('directory_close', 0x402e6a5c, 72, 'dc2d6f82e165d89e8ea2c5249058c7ed9fa04b7d1a1e28586d7611ba9d5e511c'),
+)
 RAW_CALLS = (
     ('setting_get', 0x403ffcd0, 4, '46ddad87c3894407756c6f2563431fa6563d5a8dad4e12ec7dce2b0c04c308a8'),
     ('index_get', 0x40505ac0, 268, '057774775ba5745c7c77639e95325be38d120b87e448ed56b824de112557f1c6'),
@@ -775,6 +783,13 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         if sha(original[addr-BASE:addr-BASE+size]) != digest:
             raise ValueError(f'Z6III C2.01 journal {name} preimage differs')
         journal_flags.append(f'--defsym=fx_z63_journal_native_{name}={addr:#x}')
+    card_fs_flags = []
+    for symbol, addr, size, digest in CARD_FS_CALLS:
+        if sha(original[addr-BASE:addr-BASE+size]) != digest:
+            raise ValueError(f'Z6III C2.01 card fs {symbol} preimage differs')
+        if symbol not in ('fx_z63_directory_open', 'fx_z63_directory_next',
+                          'fx_z63_directory_close'):
+            card_fs_flags.append(f'--defsym={symbol}={addr:#x}')
     raw_flags = []
     for name, addr, size, digest in RAW_CALLS:
         if sha(original[addr-BASE:addr-BASE+size]) != digest:
@@ -798,8 +813,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         '--defsym=fx_z63_photo_ui_focus=0x403c0ffc',
         '--defsym=fx_z63_photo_ui_stock_enter=0x406087a0',
         '--defsym=fx_z63_nraw_stock_budget=0x40e67d0c',
-        '--defsym=fx_z63_pixel_card_rename=0x402e66ec',
-        *task_flags, *journal_flags, *raw_flags, *video_flags(original),
+        *task_flags, *journal_flags, *card_fs_flags, *raw_flags, *video_flags(original),
     )
     stub_code, link_flags = defsym_stubs(abs_flags)
     source.write_text('\n'.join((
@@ -836,7 +850,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/port.c', 'src/platform/z63_c201/menu.c', 'src/platform/z63_c201/catalog.c',
         'src/platform/z63_c201/sdk.c', 'src/platform/z63_c201/video_controls.c',
         'src/ptp.c', 'src/ptp_device_info.c', 'src/native_ptp.c',
-        'src/z63_debug_protocol.c', 'src/platform/z63_c201/ptp.c',
+        'src/z63_debug_protocol.c', 'src/z63_debug_card_fs.c', 'src/platform/z63_c201/ptp.c',
         'src/platform/z63_c201/ptp_trampoline.S', 'src/platform/z63_c201/debug_bridge.c',
         'src/platform/z63_c201/record_session.c', 'src/platform/z63_c201/record_routes.S',
         'src/platform/z63_c201/movie_trace.c', 'src/platform/z63_c201/movie_trace_routes.S',
@@ -899,6 +913,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         out, 'port', sources,
         defines=('FX_CARD_PORT_INPUTS=1', 'FX_CARD_PORT_ATTACH=fx_z63_card_port_attach',
                  'FX_Z63_EMBEDDED=1', 'FX_PORT_HAS_PREIMAGE_CHECK=1', *no_alias,
+                 *(('FX_Z63_QEMU_CARD_FS_TEST=1',)
+                   if os.environ.get('FX_Z63_QEMU_CARD_FS_TEST') == '1' else ()),
                  *(('FX_ROUTE_SKIP=' + os.environ['FX_ROUTE_SKIP'],)
                    if os.environ.get('FX_ROUTE_SKIP') else ()),
                  *(('FX_Z63_PRO_RES_WRITER=1',) if prores_writer else ()),

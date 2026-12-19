@@ -101,6 +101,7 @@ class Z63FenestraGateTests(unittest.TestCase):
             "src/platform/z63_c201/af_overlay_menu.c",
             "src/platform/z63_c201/port.c",
             "src/platform/z63_c201/debug_bridge.c",
+            "src/z63_debug_card_fs.c",
             "src/platform/z63_c201/resources.c",
             "src/platform/z63_c201/sdk.c",
             "src/platform/z63_c201/assets/font_loader.c",
