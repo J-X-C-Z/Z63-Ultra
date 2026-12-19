@@ -127,7 +127,8 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
             if (fx_z63_photo_enhance_menu_allowed(state))
                 fx_z63_photo_enhance_arm(state);
             fx_z63_timing_begin();
-            fx_z63_menu_install(state);
+            if (atomic_load_explicit(&state->fenestra_master_on, memory_order_acquire))
+                fx_z63_menu_install(state);
             fx_z63_bootdiag_write("menu_install");
 #if defined(__aarch64__)
             /* After the Port menu: Fn3 touches only stock sites it does not use. */

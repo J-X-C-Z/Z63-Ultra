@@ -21,6 +21,13 @@ int fx_z63_port_admits_modules(void) {
     return fx_z63_data_service_guard_active() && fx_card_port_workers_can_run() && fx_card_port_card_mounted();
 }
 
+static int safe_mode_requested(void) {
+    /* The dedicated DISP/BACK key is sampled by the stock early input path and
+     * is not used by card mount. Platform-specific builds may override this. */
+    extern int fx_card_boot_safe_key_held(void) __attribute__((weak));
+    return fx_card_boot_safe_key_held && fx_card_boot_safe_key_held();
+}
+
 static void signal_stop(FxZ63PortState *state) {
     uint32_t n=atomic_load_explicit(&state->worker_count,memory_order_acquire);
     for(uint32_t i=0u;i<n;++i)fx_z63_worker_request_stop(state->workers[i]);
@@ -102,6 +109,11 @@ static FxResult start_inventory(FxZ63PortState *state,FxModuleInventory *invento
 }
 
 void fx_z63_startup_activate(FxZ63PortState *state) {
+    if (safe_mode_requested()) {
+        atomic_store_explicit(&state->journal_status, FX_Z63_JOURNAL_OFF, memory_order_release);
+        atomic_store_explicit(&state->maintenance_ticks, 0x0f0u, memory_order_release);
+        return;
+    }
     if(atomic_load_explicit(&state->journal_status,memory_order_acquire)!=FX_Z63_JOURNAL_ON)
         return;
     atomic_store_explicit(&state->maintenance_ticks, 0x110u, memory_order_release);
