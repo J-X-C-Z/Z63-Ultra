@@ -442,17 +442,6 @@ static void test_catalog(void)
         }
     }
     assert(pixel_shift);
-    int custom_lut = 0;
-    for (size_t i = 0u; i < count; ++i) {
-        if (strcmp(catalog[i].id, "item51.custom_lut") == 0) {
-            assert(i == 25u);
-            assert(catalog[i].id_code == Z63_FEATURE_3D_LUT);
-            assert(catalog[i].id_code == 27u);
-            assert((catalog[i].flags & Z63_EXT_FLAG_HIDDEN) == 0u);
-            custom_lut = 1;
-        }
-    }
-    assert(custom_lut);
     static const char *const hidden_ids[] = {
         "battery_guard", "cfgmenu", "compose", "false_color", "gyro_gcsv",
         "paired_hdr", "photo_presets", "r3d_ne", "raw_quality", "video_color_lut",
@@ -471,8 +460,7 @@ static void test_catalog(void)
     static const char *const visible_ids[] = {
         "h265_quality", "ai_model_switch", "nraw_tier", "prores_ctrl",
         "zh_font", "raw_precapture", "item51.nlog_nr", "item51.log_type",
-        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools",
-        "item51.custom_lut"
+        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools", "nraw_opengate"
     };
     for (size_t k = 0u; k < sizeof(visible_ids) / sizeof(visible_ids[0]); ++k) {
         int found = 0;
@@ -486,6 +474,8 @@ static void test_catalog(void)
     }
     assert(catalog_mask(0) == UINT32_C(0x33ec4e0));
     assert(catalog_mask(1) == UINT32_C(0xc13b1f));
+    assert(catalog[count - 1u].id_code == Z63_FEATURE_NRAW_OPENGATE);
+    assert(catalog[count - 1u].flags == Z63_EXT_FLAG_DEFAULT_OFF);
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
@@ -505,10 +495,9 @@ static void test_first_boot_and_gate(void)
     assert(h.opened_path[0] == 'A');
     assert(strcmp(h.opened_path, Z63_FENESTRA_FONT_PATH) == 0);
     assert(adapter.gate.count == Z63_FEATURE_CATALOG_COUNT);
-    const uint32_t all_mask =
-        (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
-    const uint32_t visible_mask = catalog_mask(0);
-    assert(adapter.gate.enabled_mask == all_mask);
+    const uint32_t default_mask = (UINT32_C(1) << (Z63_FEATURE_NRAW_OPENGATE - 1u)) - 1u;
+    const uint32_t visible_mask = catalog_mask(0) & default_mask;
+    assert(adapter.gate.enabled_mask == default_mask);
     assert(adapter.gate.armed_mask == visible_mask);
     assert(h.active_rows == 5 && h.visible_rows == 5);
     assert(host_has_active_row(&h, "h265_quality"));
@@ -525,7 +514,7 @@ static void test_first_boot_and_gate(void)
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_RAW_QUALITY));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_RAW_QUALITY, 1) ==
            Z63_GATE_ERR_GATED);
-    assert(adapter.gate.enabled_mask == all_mask);
+    assert(adapter.gate.enabled_mask == default_mask);
 
     int h265_row = host_find_row(&h, "h265_quality");
     assert(h265_row >= 0);
@@ -552,7 +541,7 @@ static void test_first_boot_and_gate(void)
     assert(h.sizes_slot == (uint64_t)(uintptr_t)h.stock_sizes);
     assert(h.active_rows == 0 && h.visible_rows == 0);
     assert(h.saved_master == 0);
-    assert(h.saved_mask == all_mask);
+    assert(h.saved_mask == default_mask);
     int first_rollback = -1;
     int last_row_op = -1;
     for (int i = slice; i < h.log_count; ++i) {
@@ -583,6 +572,8 @@ static void test_first_boot_and_gate(void)
     assert(h.font_open_count == 2);
 
     int resets_before = h.reset_calls;
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_NRAW_OPENGATE, 1) == 0);
+    assert(z63_fenestra_adapter_feature_allowed(&adapter, "nraw_opengate"));
     int rollbacks_before = h.rollback_calls;
     assert(z63_fenestra_adapter_restore_factory(&adapter) == 0);
     assert(adapter.gate.master_on == 0 && adapter.font_armed == 0);
@@ -591,6 +582,7 @@ static void test_first_boot_and_gate(void)
     assert(h.reset_calls == resets_before + (int)(Z63_FEATURE_CATALOG_COUNT - 1u));
     assert(h.rollback_calls == rollbacks_before + (int)(Z63_FEATURE_CATALOG_COUNT - 1u));
     assert(h.saved_master == 0);
+    assert(h.saved_mask == default_mask);
     printf("PASS gate: unregister rows -> rollback stock -> hide font, dispatch gated\n");
 }
 
@@ -646,7 +638,7 @@ static void test_feature_toggle_and_persistence(void)
     struct mock_host h;
     z63_fenestra_host_t host;
     z63_fenestra_adapter_t adapter;
-    const uint32_t all = (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
+    const uint32_t all = (UINT32_C(1) << (Z63_FEATURE_NRAW_OPENGATE - 1u)) - 1u;
     const uint32_t h265 = UINT32_C(1) << (Z63_FEATURE_H265_QUALITY - 1u);
 
     init_mock(&h, &host);
@@ -679,7 +671,7 @@ static void test_feature_toggle_and_persistence(void)
     assert(adapter.gate.master_on == 1);
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_H265_QUALITY));
     assert(h2.active_rows == 4 && h2.visible_rows == 4);
-    assert(adapter.gate.armed_mask == (catalog_mask(0) & ~h265));
+    assert(adapter.gate.armed_mask == (catalog_mask(0) & all & ~h265));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_H265_QUALITY, 1) == 0);
     assert(z63_fenestra_adapter_feature_allowed(&adapter, "h265_quality"));
     assert(h2.saved_mask == all);

@@ -637,8 +637,7 @@ static uint32_t restore_factory(void *context) {
     (void)context;
     FxZ63Menu *state = menu_state();
     if (!state || !state->owner) return 0u;
-    (void)fx_z63_fenestra_gate_restore_factory(state->owner);
-    return 1u;
+    return fx_z63_fenestra_gate_restore_factory(state->owner) == Z63_GATE_OK ? 1u : 0u;
 }
 
 static uint32_t toggle_feature_code(FxZ63PortState *owner, uint32_t id_code) {
@@ -663,6 +662,7 @@ FEATURE_TOGGLE(toggle_gyro_gcsv, Z63_FEATURE_GYRO_GCSV)
 FEATURE_TOGGLE(toggle_h265_quality, Z63_FEATURE_H265_QUALITY)
 FEATURE_TOGGLE(toggle_ai_model_switch, Z63_FEATURE_AI_MODEL_SWITCH)
 FEATURE_TOGGLE(toggle_nraw_tier, Z63_FEATURE_NRAW_TIER)
+FEATURE_TOGGLE(toggle_nraw_opengate, Z63_FEATURE_NRAW_OPENGATE)
 FEATURE_TOGGLE(toggle_paired_hdr, Z63_FEATURE_PAIRED_HDR)
 FEATURE_TOGGLE(toggle_photo_presets, Z63_FEATURE_PHOTO_PRESETS)
 FEATURE_TOGGLE(toggle_prores_ctrl, Z63_FEATURE_PRO_RES_CTRL)
@@ -692,6 +692,7 @@ static uintptr_t feature_toggle_action(uint32_t id_code) {
     case Z63_FEATURE_H265_QUALITY: return (uintptr_t)toggle_h265_quality;
     case Z63_FEATURE_AI_MODEL_SWITCH: return (uintptr_t)toggle_ai_model_switch;
     case Z63_FEATURE_NRAW_TIER: return (uintptr_t)toggle_nraw_tier;
+    case Z63_FEATURE_NRAW_OPENGATE: return (uintptr_t)toggle_nraw_opengate;
     case Z63_FEATURE_PAIRED_HDR: return (uintptr_t)toggle_paired_hdr;
     case Z63_FEATURE_PHOTO_PRESETS: return (uintptr_t)toggle_photo_presets;
     case Z63_FEATURE_PRO_RES_CTRL: return (uintptr_t)toggle_prores_ctrl;
@@ -1979,6 +1980,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_H265_QUALITY]    = {u"H.265 码率",   u"H.265 碼率"},
         [Z63_FEATURE_AI_MODEL_SWITCH] = {u"AI 主体模型",  u"AI 主體模型"},
         [Z63_FEATURE_NRAW_TIER]       = {u"N-RAW 画质",   u"N-RAW 畫質"},
+        [Z63_FEATURE_NRAW_OPENGATE]   = {u"N-RAW Open Gate", u"N-RAW Open Gate"},
         [Z63_FEATURE_PAIRED_HDR]      = {u"HDR 配对曝光", u"HDR 配對曝光"},
         [Z63_FEATURE_PHOTO_PRESETS]   = {u"照片工具",     u"相片工具"},
         [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 质量",  u"ProRes 品質"},
