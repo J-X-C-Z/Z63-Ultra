@@ -740,6 +740,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/wav_shutter.c',
         'src/platform/z63_c201/sound_layout.c',
         'src/platform/z63_c201/item51_runtime.c',
+        'src/platform/z63_c201/lut3d.c',
         'src/platform/z63_c201/nlog_nr_runtime.c', 'src/platform/z63_c201/nlog_nr_routes.S',
         'src/platform/z63_c201/view_assist_runtime.c', 'src/platform/z63_c201/view_assist_routes.S',
         'src/platform/z63_c201/ai_models.c', 'src/platform/z63_c201/ai_menu.c',

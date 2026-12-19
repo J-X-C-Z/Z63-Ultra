@@ -105,9 +105,12 @@ class Item51Tests(unittest.TestCase):
                 "-Wshadow", "-I", "include", "-I", "src/platform/z63_c201",
                 "src/platform/z63_c201/item51.c",
                 "src/platform/z63_c201/item51_runtime.c",
+                "src/platform/z63_c201/lut3d.c",
                 "src/platform/z63_c201/nlog_nr_runtime.c",
                 "src/platform/z63_c201/view_assist_runtime.c",
                 "src/platform/z63_c201/assets/log_preload.c",
+                "src/sha256.c",
+                "src/memory.c",
                 "tests/z63_item51_runtime_fixture.c",
                 "-o", str(binary),
             ]
