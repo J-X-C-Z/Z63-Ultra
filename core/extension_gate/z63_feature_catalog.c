@@ -175,6 +175,36 @@ static const z63_extension_desc_t k_catalog[Z63_FEATURE_CATALOG_COUNT] = {
         0u,
         Z63_MENU_AREA_NONE, 0u, 0, 0u, 0u, 0u,
         Z63_CATEGORY_PHOTO
+    },
+    {
+        /* Reserved unified slot 25; hidden until the 3D LUT branch lands. */
+        Z63_FEATURE_3D_LUT, "item51.custom_lut", "camera.video.color",
+        "video.record.color.log_lut", Z63_EXT_KIND_PROVIDER,
+        Z63_EXT_FLAG_HIDDEN | Z63_EXT_FLAG_DEFAULT_OFF,
+        Z63_MENU_AREA_VIDEO, 0u, 0, 0u, 0u, 0u,
+        Z63_CATEGORY_VIDEO
+    },
+    {
+        /* Reserved unified slot 26; hidden until the photo enhancement branch lands. */
+        Z63_FEATURE_PHOTO_ENHANCE, "photo_enhance", "camera.photo.enhance",
+        "photo.shoot.exposure.enhance", Z63_EXT_KIND_PROVIDER,
+        Z63_EXT_FLAG_HIDDEN | Z63_EXT_FLAG_DEFAULT_OFF,
+        Z63_MENU_AREA_PHOTO, 0u, 60, 0u, 0u, 0u,
+        Z63_CATEGORY_PHOTO
+    },
+    {
+        Z63_FEATURE_OPENGATE, "opengate", "camera.video.opengate",
+        "video.record.opengate", Z63_EXT_KIND_PROVIDER,
+        Z63_EXT_FLAG_HIDDEN | Z63_EXT_FLAG_DEFAULT_OFF,
+        Z63_MENU_AREA_VIDEO, 0u, 0, 0u, 0u, 0u,
+        Z63_CATEGORY_VIDEO
+    },
+    {
+        Z63_FEATURE_THERMAL_STOP, "thermal_stop", "camera.video.thermal",
+        "video.record.thermal_stop", Z63_EXT_KIND_PROVIDER,
+        Z63_EXT_FLAG_DEFAULT_OFF,
+        Z63_MENU_AREA_VIDEO, 0u, 140, 0u, 0u, 0u,
+        Z63_CATEGORY_VIDEO
     }
 };
 

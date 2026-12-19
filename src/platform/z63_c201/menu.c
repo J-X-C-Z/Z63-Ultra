@@ -104,8 +104,14 @@ enum {
     CAT_ROW_TEXT_END = CAT_ROW_TEXT_BASE + Z63_GATE_MAX_FEATURES,
     VIDEO_HELP = CAT_ROW_TEXT_END,
     VIDEO_HELP_END = VIDEO_HELP + 5u,
+    /* 3474..3479 stay reserved for C4 WAV preview/volume; 3481 stays stock. */
+    THERMAL_SWITCH_TEXT = 3480u,
     TEXT_BANK_END = 3660u,
 };
+_Static_assert(VIDEO_HELP_END == 3474u && THERMAL_SWITCH_TEXT == 3480u,
+               "thermal text must follow the reserved C4 WAV text block");
+_Static_assert(THERMAL_SWITCH_TEXT + 1u < TEXT_BANK_END,
+               "thermal text must fit the menu bank");
 _Static_assert(OG_OPT_TEXT == DESQ_OPT_TEXT + 8u, "Open Gate text IDs follow Desqueeze");
 _Static_assert(OG_OPT_TEXT + FX_Z63_ITEM51_OG_TEXT_COUNT == WAV_TITLE_TEXT,
                "Open Gate text IDs fit before WAV title");
@@ -578,6 +584,22 @@ static uint32_t restore_factory(void *context) {
     if (!state || !state->owner) return 0u;
     (void)fx_z63_fenestra_gate_restore_factory(state->owner);
     return 1u;
+}
+
+static uint32_t cycle_thermal_policy(void *context) {
+    (void)context;
+    FxZ63Menu *state = menu_state();
+    if (!state || !state->owner ||
+        !fx_z63_item51_master(&state->owner->item51))
+        return 0u;
+    uint32_t current = FX_Z63_THERMAL_POLICY_STOCK;
+    if (fx_z63_fenestra_gate_feature_enabled(state->owner, Z63_FEATURE_THERMAL_STOP))
+        current = fx_z63_item51_thermal_policy(state->owner);
+    uint32_t next = (current + 1u) % FX_Z63_THERMAL_POLICY_COUNT;
+    if (fx_z63_fenestra_gate_set_feature(state->owner, Z63_FEATURE_THERMAL_STOP,
+                                         next != FX_Z63_THERMAL_POLICY_STOCK) != Z63_GATE_OK)
+        return 0u;
+    return fx_z63_item51_set_thermal_policy(state->owner, next) ? 1u : 0u;
 }
 
 static uint32_t toggle_feature_code(FxZ63PortState *owner, uint32_t id_code) {
@@ -1225,6 +1247,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     const FxNativeEntry main_entries[] = {
         {MASTER_SWITCH_TEXT, 0x7ff1u, 0u, 0u, (uintptr_t)toggle_master, FENESTRA_PAGE},
         {MASTER_STATUS_TEXT, 0x7ff2u, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
+        {THERMAL_SWITCH_TEXT, 0x7ff9u, 0u, 0u, (uintptr_t)cycle_thermal_policy, FENESTRA_PAGE},
         {CAT_PHOTO_TEXT, 0x7ff3u, 0u, 0u, (uintptr_t)handled, PHOTO_CATEGORY_PAGE},
         {CAT_VIDEO_TEXT, 0x7ff4u, 0u, 0u, (uintptr_t)handled, VIDEO_CATEGORY_PAGE},
         {CAT_FOCUS_TEXT, 0x7ff5u, 0u, 0u, (uintptr_t)handled, FOCUS_CATEGORY_PAGE},
@@ -1775,6 +1798,11 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         {u"狀態: 已關閉 (預設模式)", u"狀態: 已關閉 (回滾異常)"},
     };
     static const uint16_t restore_txt[2][12] = {u"恢复默认设置", u"恢復預設設定"};
+    /* Static literals avoid reusing a shared dynamic text buffer across pages. */
+    static const uint16_t thermal_switch_txt[2][3][24] = {
+        {u"高码率温控: 原厂默认", u"高码率温控: 仅预警", u"高码率温控: 安全停录"},
+        {u"高码率温控: 原厂默认", u"高码率温控: 只预警", u"高码率温控: 安全停录"},
+    };
     static const uint16_t back[2][8] = {u"返回", u"返回"};
     static const uint16_t category_entry[4][2][16] = {
         {u"照片功能 >", u"相片功能 >"},
@@ -2187,6 +2215,18 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 break;
             }
         }
+        uint32_t length = 0u;
+        while ((*text)[length]) ++length;
+        *bytes = length * (uint32_t)sizeof(uint16_t);
+        return;
+    }
+    if (state && id == (int32_t)THERMAL_SWITCH_TEXT) {
+        uint32_t li = language == 9 ? 1u : 0u;
+        uint32_t policy = FX_Z63_THERMAL_POLICY_STOCK;
+        if (fx_z63_fenestra_gate_feature_enabled(state->owner, Z63_FEATURE_THERMAL_STOP))
+            policy = fx_z63_item51_thermal_policy(state->owner);
+        if (policy >= FX_Z63_THERMAL_POLICY_COUNT) policy = FX_Z63_THERMAL_POLICY_STOCK;
+        *text = thermal_switch_txt[li][policy];
         uint32_t length = 0u;
         while ((*text)[length]) ++length;
         *bytes = length * (uint32_t)sizeof(uint16_t);

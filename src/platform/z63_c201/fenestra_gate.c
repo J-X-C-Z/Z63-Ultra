@@ -239,6 +239,9 @@ static int host_feature_rollback(void *ctx, const z63_extension_desc_t *desc)
         if (fx_z63_photo_tools_rollback(port) != FX_OK)
             return Z63_GATE_ERR_ROLLBACK;
         break;
+    case Z63_FEATURE_THERMAL_STOP:
+        fx_z63_item51_reset_thermal_policy(port);
+        break;
     default:
         break;
     }
@@ -284,6 +287,9 @@ static int host_feature_reset(void *ctx, const z63_extension_desc_t *desc)
         break;
     case Z63_FEATURE_PHOTO_TOOLS:
         fx_z63_photo_tools_reset(port);
+        break;
+    case Z63_FEATURE_THERMAL_STOP:
+        fx_z63_item51_reset_thermal_policy(port);
         break;
     default:
         break;
@@ -335,7 +341,7 @@ static int host_state_load(void *ctx, int *out_master_on,
         if (rec.crc32 != expected_crc)
             return Z63_GATE_ERR_STATE;
         *out_master_on = rec.master_on != 0u ? 1 : 0;
-        *out_enabled_mask = UINT32_MAX;
+        *out_enabled_mask = UINT32_C(0x01ffffff);
         return 1;
     }
     return Z63_GATE_ERR_STATE;
@@ -436,6 +442,7 @@ int fx_z63_fenestra_gate_boot(FxZ63PortState *port)
     };
     port->fenestra_allowed_fn = z63_fenestra_adapter_feature_allowed;
     atomic_store_explicit(&port->fenestra_gate_enforced, 1u, memory_order_release);
+    fx_z63_item51_reset_thermal_policy(port);
     int rc = z63_fenestra_adapter_init(&port->fenestra_adapter, &host,
                                        &backend->font, Z63_FENESTRA_FONT_PATH);
     if (rc < 0)
@@ -453,6 +460,8 @@ int fx_z63_fenestra_gate_set_master(FxZ63PortState *port, int on)
         return Z63_GATE_ERR_INVALID;
     int rc = z63_fenestra_adapter_set_master(&port->fenestra_adapter, on);
     sync_port_mirrors(port);
+    if (!on)
+        fx_z63_item51_reset_thermal_policy(port);
     fx_z63_menu_sync_projection(port);
     if (!on) {
         fx_z63_item51_clear_opengate(port);
@@ -486,6 +495,7 @@ int fx_z63_fenestra_gate_restore_factory(FxZ63PortState *port)
     if (!port || !atomic_load_explicit(&port->fenestra_booted, memory_order_acquire))
         return Z63_GATE_ERR_INVALID;
     int rc = z63_fenestra_adapter_restore_factory(&port->fenestra_adapter);
+    fx_z63_item51_reset_thermal_policy(port);
     fx_z63_item51_clear_opengate(port);
     if (fx_z63_prores_master_off)
         fx_z63_prores_master_off(port);

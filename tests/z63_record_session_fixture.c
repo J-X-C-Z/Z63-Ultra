@@ -7,7 +7,43 @@
 
 static FxZ63PortState host_port;
 uint32_t fx_test_z63_movie_state;
+uint32_t fx_test_z63_rec_file_type, fx_test_z63_rec_size;
 uint8_t fx_record_ram[0x4000];
+/* movie_trace.c host stubs: link the watermark hooks so record-session
+ * start/stop wiring is exercised end to end. */
+uint64_t fx_z63_movie_stock_write(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                  uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7)
+{
+    (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+    return 0u;
+}
+uint64_t fx_z63_media_stock_xlate(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                  uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7)
+{
+    (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+    return 0u;
+}
+uint64_t fx_z63_thermal_stock_sample(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                     uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7)
+{
+    (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+    return 0u;
+}
+uint64_t fx_z63_thermal_stock_event(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3,
+                                    uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7)
+{
+    (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7;
+    return 0u;
+}
+uint64_t fx_z63_movie_stock_stop(void) { return 0u; }
+uint32_t fx_z63_movie_stock_flush(uint32_t handle) { (void)handle; return 0u; }
+uint64_t fx_z63_movie_stock_open(uint64_t path, uint64_t flags, uint64_t mode,
+                                 uint64_t create)
+{
+    (void)path; (void)flags; (void)mode; (void)create;
+    return 0u;
+}
+uint64_t fx_z63_movie_stock_close(uint64_t handle) { (void)handle; return 0u; }
 uintptr_t fx_z63_record_host_slot_word;
 uintptr_t fx_z63_record_host_base_word;
 uintptr_t fx_z63_record_host_flag;
@@ -154,6 +190,9 @@ static void setup(void) {
     wr32(fx_z63_record_host_size, 2u);
     wr32(fx_z63_record_host_rate, 6u);
     wr32(fx_z63_record_host_movie, 0u);
+    fx_test_z63_movie_state = 0u;
+    fx_test_z63_rec_file_type = 2u;
+    fx_test_z63_rec_size = 2u;
     wr32(fx_z63_record_host_slot_word, UINT32_C(0x009f3400));
     *(uint32_t *)(void *)(descriptor + 0x20u) = UINT32_C(0x7e9000);
     *(uint16_t *)(void *)(descriptor + 0x24u) = UINT16_C(0xf00);
@@ -173,8 +212,10 @@ int main(void) {
     setup();
     assert(fx_z63_record_session_begin(&owner_a, token_a) == FX_OK);
     assert(atomic_load(&host_port.record.phase) == FX_Z63_RECORD_ARMED);
+    /* Master Off: the ARMED -> ACTIVE latch never arms the watermark. */
     assert(fx_z63_record_resv((uintptr_t)descriptor, 5u, 0, 0, 0, 0, 0, 0) == 1u);
     assert(fx_z63_record_active());
+    assert(host_port.movie_trace.watermark.limit_Bps == 0u);
     assert(rd32(fx_z63_record_host_slot_word) == UINT32_C(0x009f3400));
     assert(rd32(fx_z63_record_host_handle) == UINT32_C(0x00500001));
     assert(rd32(fx_z63_record_host_nctg) == (uint32_t)(uintptr_t)fx_z63_record_nctg);
@@ -199,6 +240,39 @@ int main(void) {
     assert(rd32(fx_z63_record_host_flag) == 0u);
     assert(rd32(fx_z63_record_host_nctg) == UINT32_C(0x40707244));
     assert(reservations == 1u && releases == 1u);
+
+    /* Master On: the reserve-first latch path arms at the N-RAW tier and
+     * every return to IDLE disarms it again. */
+    setup();
+    atomic_store_explicit(&host_port.item51.master, FX_Z63_MASTER_ON, memory_order_release);
+    atomic_store_explicit(&host_port.item51.nraw_tier, FX_Z63_NRAW_HIGH, memory_order_release);
+    assert(fx_z63_record_resv((uintptr_t)descriptor, 5u, 0, 0, 0, 0, 0, 0) == 1u);
+    assert(fx_z63_record_session_begin(&owner_a, token_a) == FX_OK);
+    assert(atomic_load(&host_port.record.phase) == FX_Z63_RECORD_ACTIVE);
+    assert(host_port.movie_trace.watermark.limit_Bps == FX_Z63_WM_NRAW_6K);
+    assert(fx_z63_record_session_stop(&owner_a, token_a) == FX_OK);
+    assert(atomic_load(&host_port.record.phase) == FX_Z63_RECORD_IDLE);
+    assert(host_port.movie_trace.watermark.limit_Bps == 0u);
+
+    /* Master On, ARMED-first path: the open reservation latches ACTIVE in
+     * the reserve route and arms there. */
+    setup();
+    atomic_store_explicit(&host_port.item51.master, FX_Z63_MASTER_ON, memory_order_release);
+    atomic_store_explicit(&host_port.item51.nraw_tier, FX_Z63_NRAW_FINE, memory_order_release);
+    assert(fx_z63_record_session_begin(&owner_a, token_a) == FX_OK);
+    assert(fx_z63_record_resv((uintptr_t)descriptor, 5u, 0, 0, 0, 0, 0, 0) == 1u);
+    assert(host_port.movie_trace.watermark.limit_Bps == FX_Z63_WM_NRAW_4K);
+    uint64_t hook_cookie = 0u;
+    assert(fx_z63_record_resource(FX_RESOURCE_ATTACH, &owner_a, token_a, &hook_cookie,
+                                  0, 0) == FX_OK);
+    wr32(fx_z63_record_host_movie, 1u);
+    assert(fx_z63_record_resource(FX_RESOURCE_DETACH, &owner_a, token_a, &hook_cookie,
+                                  0, 0) == FX_OK);
+    assert(host_port.movie_trace.watermark.limit_Bps == FX_Z63_WM_NRAW_4K);
+    wr32(fx_z63_record_host_movie, 0u);
+    (void)fx_z63_record_release(0, 0, 0, 0, 0, 0, 0, 0);
+    assert(atomic_load(&host_port.record.phase) == FX_Z63_RECORD_IDLE);
+    assert(host_port.movie_trace.watermark.limit_Bps == 0u);
 
     setup();
     assert(fx_z63_record_resv((uintptr_t)descriptor, 5u, 0, 0, 0, 0, 0, 0) == 1u);

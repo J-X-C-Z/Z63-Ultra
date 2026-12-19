@@ -363,6 +363,18 @@ static uint32_t catalog_mask(int hidden)
     return mask;
 }
 
+static uint32_t catalog_default_mask(void)
+{
+    size_t count = 0u;
+    const z63_extension_desc_t *catalog = z63_feature_catalog(&count);
+    uint32_t mask = 0u;
+    for (size_t i = 0u; i < count && i < 32u; ++i) {
+        if ((catalog[i].flags & Z63_EXT_FLAG_DEFAULT_OFF) == 0u)
+            mask |= UINT32_C(1) << i;
+    }
+    return mask;
+}
+
 static void test_catalog(void)
 {
     static const char *const expected[15] = {
@@ -472,8 +484,20 @@ static void test_catalog(void)
         }
         assert(found);
     }
-    assert(catalog_mask(0) == UINT32_C(0x13ec4e0));
-    assert(catalog_mask(1) == UINT32_C(0xc13b1f));
+    assert(count == 29u);
+    assert(catalog_mask(0) == UINT32_C(0x113ec4e0));
+    assert(catalog_mask(1) == UINT32_C(0x0ec13b1f));
+    assert(catalog_default_mask() == UINT32_C(0x01ffffff));
+    assert(catalog[25].id_code == Z63_FEATURE_3D_LUT &&
+           (catalog[25].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+    assert(catalog[26].id_code == Z63_FEATURE_PHOTO_ENHANCE &&
+           (catalog[26].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+    assert(catalog[27].id_code == Z63_FEATURE_OPENGATE &&
+           (catalog[27].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+    assert(catalog[28].id_code == Z63_FEATURE_THERMAL_STOP &&
+           strcmp(catalog[28].id, "thermal_stop") == 0 &&
+           (catalog[28].flags & Z63_EXT_FLAG_DEFAULT_OFF) != 0u &&
+           (catalog[28].flags & Z63_EXT_FLAG_HIDDEN) == 0u);
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
@@ -493,11 +517,11 @@ static void test_first_boot_and_gate(void)
     assert(h.opened_path[0] == 'A');
     assert(strcmp(h.opened_path, Z63_FENESTRA_FONT_PATH) == 0);
     assert(adapter.gate.count == Z63_FEATURE_CATALOG_COUNT);
-    const uint32_t all_mask =
-        (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
+    const uint32_t all_mask = catalog_default_mask();
     const uint32_t visible_mask = catalog_mask(0);
     assert(adapter.gate.enabled_mask == all_mask);
-    assert(adapter.gate.armed_mask == visible_mask);
+    assert(adapter.gate.armed_mask == (visible_mask & all_mask));
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_THERMAL_STOP));
     assert(h.active_rows == 5 && h.visible_rows == 5);
     assert(host_has_active_row(&h, "h265_quality"));
     assert(host_has_active_row(&h, "ai_model_switch"));
@@ -634,7 +658,7 @@ static void test_feature_toggle_and_persistence(void)
     struct mock_host h;
     z63_fenestra_host_t host;
     z63_fenestra_adapter_t adapter;
-    const uint32_t all = (UINT32_C(1) << Z63_FEATURE_CATALOG_COUNT) - 1u;
+    const uint32_t all = catalog_default_mask();
     const uint32_t h265 = UINT32_C(1) << (Z63_FEATURE_H265_QUALITY - 1u);
 
     init_mock(&h, &host);
@@ -667,12 +691,49 @@ static void test_feature_toggle_and_persistence(void)
     assert(adapter.gate.master_on == 1);
     assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_H265_QUALITY));
     assert(h2.active_rows == 4 && h2.visible_rows == 4);
-    assert(adapter.gate.armed_mask == (catalog_mask(0) & ~h265));
+    assert(adapter.gate.armed_mask == (catalog_mask(0) & all & ~h265));
     assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_H265_QUALITY, 1) == 0);
     assert(z63_fenestra_adapter_feature_allowed(&adapter, "h265_quality"));
     assert(h2.saved_mask == all);
     assert(h2.active_rows == 5 && h2.visible_rows == 5);
     printf("PASS features: independent switches arm/unregister/rollback and persist mask\n");
+}
+
+static void test_thermal_catalog_bit_and_defaults(void)
+{
+    struct mock_host h;
+    z63_fenestra_host_t host;
+    z63_fenestra_adapter_t adapter;
+    const uint32_t defaults = catalog_default_mask();
+    const uint32_t thermal = UINT32_C(1) << 28;
+    assert(thermal == UINT32_C(0x10000000));
+    assert((defaults & thermal) == 0u);
+
+    init_mock(&h, &host);
+    assert(z63_fenestra_adapter_init(&adapter, &host, &h.font, NULL) == 0);
+    assert(z63_fenestra_adapter_boot(&adapter) == 0);
+    assert(adapter.gate.enabled_mask == defaults);
+    assert(!z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_THERMAL_STOP));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_THERMAL_STOP, 1) == 0);
+    assert(z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_THERMAL_STOP));
+    assert(z63_fenestra_adapter_feature_allowed(&adapter, "thermal_stop"));
+    assert(h.saved_mask == (defaults | thermal));
+    assert(z63_fenestra_adapter_set_feature(&adapter, Z63_FEATURE_THERMAL_STOP, 0) == 0);
+    assert(h.saved_mask == defaults);
+
+    struct mock_host h2;
+    z63_fenestra_host_t host2;
+    init_mock(&h2, &host2);
+    h2.state_present = 1;
+    h2.saved_master = 1;
+    h2.saved_mask = defaults | thermal | UINT32_C(0xe0000000);
+    assert(z63_fenestra_adapter_init(&adapter, &host2, &h2.font, NULL) == 0);
+    assert(z63_fenestra_adapter_boot(&adapter) == 0);
+    assert(adapter.gate.enabled_mask == (defaults | thermal));
+    assert(z63_fenestra_adapter_feature_enabled(&adapter, Z63_FEATURE_THERMAL_STOP));
+    assert((h2.saved_mask & UINT32_C(0xe0000000)) == 0u);
+    assert(h2.saved_mask == (defaults | thermal));
+    printf("PASS thermal default-off: bit 28 isolated and high bits cleared\n");
 }
 
 struct core_mock {
@@ -876,6 +937,7 @@ int main(void)
     test_first_boot_and_gate();
     test_saved_off_and_missing_font();
     test_feature_toggle_and_persistence();
+    test_thermal_catalog_bit_and_defaults();
     test_core_conflicts_and_failures();
     printf("ALL FENESTRA GATE HOST TESTS PASSED!\n");
     return 0;

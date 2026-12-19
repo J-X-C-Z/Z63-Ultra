@@ -144,9 +144,24 @@ NRAW_FLAGS = (
 # through. The gate only counts when the Fenestra master switch is On.
 MOVIE_TRACE_ROUTES = (
     (0x402e2704, 0x94000f5c, 1, 'fx_z63_movie_write_trace_gate'),
+    # exFAT open/create thunks: track only .MOV/.NEV handles opened while recording.
+    (0x40905b48, 0x2a1f03e3, 0, 'fx_z63_movie_open_trace_gate'),
+    (0x40905de0, 0x52800023, 0, 'fx_z63_movie_create_trace_gate'),
+    # Card-slot close wrapper: flush tracked movie handles before Safe Stop closes them.
+    (0x402e6240, 0xf81e0ffe, 0, 'fx_z63_movie_close_trace_gate'),
+    # Card guard result translation after media change or failed remount.
+    (0x402e4168, 0x94000287, 1, 'fx_z63_media_suspend_trace_gate'),
+    # Periodic temperature sampler and over-temperature event dispatch.
+    (0x4042892c, 0x97ffa694, 1, 'fx_z63_thermal_sample_trace_gate'),
+    (0x40f5c764, 0x94001c58, 1, 'fx_z63_thermal_event_trace_gate'),
 )
 MOVIE_TRACE_FLAGS = (
     '--defsym=fx_z63_movie_stock_write=0x402e6474',
+    '--defsym=fx_z63_media_stock_xlate=0x402e4b84',
+    '--defsym=fx_z63_thermal_stock_sample=0x4041237c',
+    '--defsym=fx_z63_thermal_stock_event=0x40f638c4',
+    '--defsym=fx_z63_movie_stock_stop=0x40f8e518',
+    '--defsym=fx_z63_movie_stock_flush=0x402e6318',
 )
 
 H265_SITES = (
@@ -732,6 +747,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/ptp_trampoline.S', 'src/platform/z63_c201/debug_bridge.c',
         'src/platform/z63_c201/record_session.c', 'src/platform/z63_c201/record_routes.S',
         'src/platform/z63_c201/movie_trace.c', 'src/platform/z63_c201/movie_trace_routes.S',
+        'src/platform/z63_c201/write_watermark.c', 'src/platform/z63_c201/thermal_guard.c',
         'src/platform/z63_c201/nraw.c', 'src/platform/z63_c201/nraw_routes.S',
         'src/platform/z63_c201/item51.c', 'src/platform/z63_c201/menu_layout.c',
         'src/platform/z63_c201/raw_precapture.c',

@@ -29,6 +29,12 @@ enum {
     FX_Z63_NLOG_NR_COUNT = 4u,
 };
 enum {
+    FX_Z63_THERMAL_POLICY_STOCK = 0u,
+    FX_Z63_THERMAL_POLICY_WARN_ONLY = 1u,
+    FX_Z63_THERMAL_POLICY_SAFE_STOP = 2u,
+    FX_Z63_THERMAL_POLICY_COUNT = 3u,
+};
+enum {
     FX_Z63_LOG_NLOG = 0u,
     FX_Z63_LOG_SLOG3 = 1u,
     FX_Z63_LOG_LOG3G10 = 2u,
@@ -72,6 +78,7 @@ typedef struct {
     _Atomic uint32_t desqueeze;
     _Atomic uint32_t h265_tier, h265_selected;
     _Atomic uint32_t nraw_tier, nraw_selected;
+    _Atomic uint32_t thermal_policy;
     _Atomic uint32_t allowed;
     _Atomic uint32_t nlog_nr, nlog_nr_selected;
     _Atomic uint32_t nlog_nr_saved, nlog_nr_saved_valid;
@@ -108,6 +115,7 @@ static inline void fx_z63_item51_init(FxZ63Item51 *state) {
     atomic_init(&state->h265_selected, 0u);
     atomic_init(&state->nraw_tier, 3u);
     atomic_init(&state->nraw_selected, 0u);
+    atomic_init(&state->thermal_policy, FX_Z63_THERMAL_POLICY_STOCK);
     atomic_init(&state->allowed, 0u);
     atomic_init(&state->nlog_nr, FX_Z63_NLOG_NR_OFF);
     atomic_init(&state->nlog_nr_selected, 0u);
@@ -140,6 +148,10 @@ int fx_z63_item51_select_desqueeze(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_nlog_nr(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_log_type(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_view_assist(struct FxZ63PortState *, uint32_t);
+uint32_t fx_z63_item51_thermal_policy(const struct FxZ63PortState *);
+int fx_z63_item51_set_thermal_policy(struct FxZ63PortState *, uint32_t);
+int fx_z63_item51_cycle_thermal_policy(struct FxZ63PortState *);
+void fx_z63_item51_reset_thermal_policy(struct FxZ63PortState *);
 int fx_z63_item51_select_blacklevel(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_select_af_overlay(struct FxZ63PortState *, uint32_t);
 int fx_z63_item51_qualify_opengate_50p(struct FxZ63PortState *, int);
