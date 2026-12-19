@@ -64,6 +64,7 @@ uint32_t fx_z63_photo_tools_sdr_chain_mode(const struct FxZ63PortState *,
                                            uint32_t stock_mode, uint32_t combo,
                                            uint32_t dcf_type,
                                            uint32_t container_job);
+uint32_t fx_z63_photo_tools_sdr_apply_ctx(void *);
 int fx_z63_photo_tools_raw_uncropped(const struct FxZ63PortState *);
 uint32_t fx_z63_photo_tools_image_area(const struct FxZ63PortState *);
 int fx_z63_photo_tools_ordinary_mode(const struct FxZ63PortState *);

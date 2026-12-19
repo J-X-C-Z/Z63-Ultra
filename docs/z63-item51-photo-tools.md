@@ -90,9 +90,10 @@ expected keys/values.
 
 Source: unmodified Nikon Z6III C2.01 `eg.bi` (SHA-256
 `236bbd874e0942fd91fb54a99af456f4ebcc0fd966af930753c43efd1839fe87`).
-This slice installs no stock route and keeps the SDR HEIF submenu/state
-fail-closed: `fx_z63_photo_tools_sdr_heif_wired()` is `0` on AArch64 and
-host test builds default it to `0`.
+The WIP route installs one stock call-site hook at `0x41051CDC` (the BL
+immediately after `snapshot+0x3E0 -> ctx+0x2FC`). The AArch64 wired flag is
+`1`; any route or stock-word preimage mismatch still disables the menu,
+selection and mode override and falls back to stock JPEG.
 
 - `fx_z63_photo_tools_sdr_preimage_ok()` pins the eight route windows and ten
   encode-chain windows in `host/z63_item51_preimages.py`; on AArch64 it checks
@@ -112,6 +113,18 @@ host test builds default it to `0`.
   HEIF (`3`); any mismatch falls back to the stock mode. Stock HLG/RAW
   pass-through is unchanged.
 
+The installed wrapper preserves the stock `x0/x1` arguments, calls
+`fx_z63_photo_tools_sdr_apply_ctx(ctx=x19)` and then executes the original
+`0x410520B0` context-copy call. For SDR+JPEG (stock mode `0`, combo `0` or
+`3`) it stores mode `1` into `ctx+0x2FC`; the stock SDR tone key
+`0x07000593` remains `0`, so the downstream pipeline follows stock HEIF
+format/DCF/naming/container/encoder branches without selecting HLG.
+
+Menu wiring is restored in the same slice: photo shooting > tone mode
+(page 45) shows `SDR-J`/`SDR-H` on the SDR row and opens page `0x700D` with
+`JPEG` and `HEIF` choices. The page and row are hidden unless the master
+switch, `photo_tools`, wired flag and stock instruction preimages all pass.
+
 Encoding-chain call sites verified statically from the same image (not
 executed on hardware in this slice): ctx+`0x2FC` mode read and `mode == 1`
 branch at `0x40E94108`/`0x40E9410C`/`0x40E94110`; encode job call
@@ -127,6 +140,6 @@ submit/wait `0x40C53848`/`0x40C5385C`/`0x40C538CC`/`0x40C5391C` and encoded
 length store `0x40C539B0`; stream copy `0x40E5FF04 -> 0x40C964D4` and wrapper
 `0x40E9421C -> 0x40E5FEF0`; stock BMFF writer `0x406F77E0 -> 0x40CCF56C`,
 `0x406F7804 -> 0x40CCF5D8`, and box construction `0x40CCF5C4 -> 0x40CD0CE0`.
-This is only static call-site evidence; hardware encoder acceptance, request
-retirement, output pixel validity, `.HIF` naming and failure rollback still
-need camera/QEMU acceptance before enabling the wired flag.
+Hardware encoder acceptance, request retirement, output pixel validity,
+`.HIF` naming and failure rollback still need camera/QEMU acceptance in this
+WIP.

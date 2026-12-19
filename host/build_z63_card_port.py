@@ -174,6 +174,15 @@ PHOTO_ENTRY_ROUTES = (
     ('nefxmp', 0x40718C3C, 0xF81D0FFE, 'fx_z63_photo_nefxmp_hook'),
 )
 
+# Write the effective SDR HEIF mode after the stock snapshot -> ctx copy.
+# The site is the BL immediately following the ctx+0x2FC mode store.
+PHOTO_SDR_ROUTES = (
+    (0x41051CDC, 0x940000F5, 1, 'fx_z63_photo_sdr_ctx_gate'),
+)
+PHOTO_SDR_FLAGS = (
+    '--defsym=fx_z63_photo_sdr_stock_ctx=0x410520B0',
+)
+
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
 # through. The gate only counts when the Fenestra master switch is On.
 MOVIE_TRACE_ROUTES = (
@@ -547,6 +556,28 @@ def photo_routes(original):
         routes.append((site, before, 0, f'z63_photo_{name}_gate', True))
     return code, routes
 
+def photo_sdr_routes(original):
+    code, routes = [], []
+    for site, before, link, target in PHOTO_SDR_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 SDR HEIF preimage differs at {site:#x}')
+        routes.append((site, before, link, target, False))
+    code.extend((
+        '.p2align 2',
+        '.global fx_z63_photo_sdr_ctx_gate',
+        '.type fx_z63_photo_sdr_ctx_gate,%function',
+        'fx_z63_photo_sdr_ctx_gate:',
+        'stp x29,x30,[sp,#-32]!',
+        'stp x0,x1,[sp,#16]',
+        'mov x0,x19',
+        'bl fx_z63_photo_tools_sdr_apply_ctx',
+        'ldp x0,x1,[sp,#16]',
+        'ldp x29,x30,[sp],#32',
+        'b fx_z63_photo_sdr_stock_ctx',
+        '.size fx_z63_photo_sdr_ctx_gate,.-fx_z63_photo_sdr_ctx_gate',
+    ))
+    return code, routes
+
 
 def movie_trace_routes(original):
     routes = []
@@ -735,6 +766,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(PHOTO_ENHANCE_FLAGS)
     photo_code, photo_route_words = photo_routes(original)
     routes.extend(photo_route_words)
+    sdr_code, sdr_route_words = photo_sdr_routes(original)
+    routes.extend(sdr_route_words)
+    flags.extend(PHOTO_SDR_FLAGS)
     if h265_quality:
         routes.extend(h265_routes(original))
         flags.extend(H265_FLAGS)
@@ -821,7 +855,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         *c24_preimages_mod.assembly_rows(c24_preimages),
         '.section .text.z63_port_gate,"ax",%progbits',
         *gate('port', dispatch, 'fx_z63_bootstrap_dispatch'),
-        *stub_code, *menu_code, *ptp_code, *nvm_code, *photo_code, *pc_code, *wrappers,
+        *stub_code, *menu_code, *ptp_code, *nvm_code, *photo_code, *sdr_code,
+        *pc_code, *wrappers,
         '.section .data.rel.ro.card_port_routes,"aw",%progbits', '.p2align 3',
         '.global fx_card_port_routes', 'fx_card_port_routes:',
         *route_rows, '',

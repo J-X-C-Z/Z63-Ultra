@@ -390,11 +390,12 @@ static void test_tone_layout(void) {
     handlers[10].event = 0x2dbu;
     assert(fx_z63_photo_tone_layout(&out, &page, &desc, rows, events, handlers,
                                     3313u, FX_Z63_PHOTO_SDR_PAGE) == FX_OK);
-    assert(out.rows[0].word[0] == 0u && out.rows[0].word[6] == 0x2e18u);
+    assert(out.rows[0].word[0] == 3313u && out.rows[0].word[6] == 0x2e18u);
     assert(out.rows[1].word[0] == 0u && out.rows[1].word[6] == 0x2e19u);
-    assert(out.events[0] == events[0]);
+    assert(out.events[0] == (uintptr_t)out.handlers[0]);
     assert(out.events[1] == (uintptr_t)second);
-    assert(out.handlers[0][5].callback == 0u);
+    assert(out.handlers[0][5].callback == (uintptr_t)fx_z63_photo_sdr_open);
+    assert(out.handlers[0][5].next == FX_Z63_PHOTO_SDR_PAGE);
     init_port();
     assert(fx_z63_photo_sdr_open(NULL) == 0u);
     assert(fx_z63_photo_select_heif(NULL) == 0u);

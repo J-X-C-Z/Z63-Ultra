@@ -145,11 +145,8 @@ FxResult fx_z63_photo_tone_layout(
     const FxNativeDescriptor *stock_desc, const FxNativeRow *stock_rows,
     const uintptr_t *stock_events, const FxNativeEvent *stock_sdr_handlers,
     uint32_t sdr_text, uint32_t sdr_page) {
-    (void)stock_sdr_handlers;
-    (void)sdr_text;
-    (void)sdr_page;
     if (!out || !stock_page || !stock_desc || !stock_rows || !stock_events ||
-        !stock_sdr_handlers)
+        !stock_sdr_handlers || !sdr_text || !sdr_page)
         return FX_ARGUMENT;
     if (stock_page->identity != UINT32_C(0x002d0002) ||
         stock_page->descriptor != (uintptr_t)stock_desc ||
@@ -161,9 +158,26 @@ FxResult fx_z63_photo_tone_layout(
     out->descriptor = *stock_desc;
     out->rows[0] = stock_rows[0];
     out->rows[1] = stock_rows[1];
-    /* SDR HEIF has no encoder/file-route write; keep the stock tone page. */
-    out->events[0] = stock_events[0];
+    out->rows[0].word[0] = sdr_text;
+    out->rows[0].word[2] = 0xffffu;
     out->events[1] = stock_events[1];
+    uint32_t handler_count = 0u;
+    while (handler_count < FX_Z63_PHOTO_HANDLER_EVENTS &&
+           (stock_sdr_handlers[handler_count].event & 0xffffu) != 0x3f2u)
+        ++handler_count;
+    if (handler_count == FX_Z63_PHOTO_HANDLER_EVENTS)
+        return FX_INTEGRITY;
+    memcpy(out->handlers[0], stock_sdr_handlers,
+           (handler_count + 1u) * sizeof(out->handlers[0][0]));
+    for (uint32_t i = 0u; i <= handler_count; ++i) {
+        uint32_t event = (uint32_t)out->handlers[0][i].event & 0xffffu;
+        if (event == 0x2b3u || event == 0x2b8u || event == 0x2dbu) {
+            out->handlers[0][i].callback = (uintptr_t)fx_z63_photo_sdr_open;
+            out->handlers[0][i].condition = 0u;
+            out->handlers[0][i].next = sdr_page;
+        }
+    }
+    out->events[0] = (uintptr_t)out->handlers[0];
     out->descriptor.rows = (uintptr_t)out->rows;
     out->descriptor.events = (uintptr_t)out->events;
     out->descriptor.count = 2u;
