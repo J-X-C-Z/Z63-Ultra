@@ -51,6 +51,9 @@ expected keys/values.
 - The C2.01 sensor-window, JPEG/HEIF size, crop-edge, preview, AF and touch
   geometry for 4:3, 2.39:1 and 65:24 has not been implemented.  The three
   values remain fail-closed and are never written to the stock setting.
+  Route B host adapters/routes for 2.39:1 and 65:24 are default-off and
+  documented in `docs/z63-routeb-production.md`; they stay hidden until the
+  real-camera read-only evidence is captured.
 - SDR HEIF is a format preference in Port state; the HEIF encoder/file-route
   and its metadata ordering/colour tags are not changed here.
 - RAW uncropped is a Port-state toggle only; full-FX NEF storage and XMP crop

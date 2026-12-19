@@ -20,6 +20,9 @@ enum {
     FX_Z63_ROUTE_B_EVIDENCE_QUEUE = 1u << 0,
     FX_Z63_ROUTE_B_EVIDENCE_LIVEVIEW = 1u << 1,
     FX_Z63_ROUTE_B_EVIDENCE_AF = 1u << 2,
+    FX_Z63_ROUTE_B_EVIDENCE_ALL = FX_Z63_ROUTE_B_EVIDENCE_QUEUE |
+                                  FX_Z63_ROUTE_B_EVIDENCE_LIVEVIEW |
+                                  FX_Z63_ROUTE_B_EVIDENCE_AF,
 };
 
 /* C2.01 DSID keys, independently checked in the stock menu callbacks:
@@ -56,6 +59,7 @@ typedef struct {
     _Atomic uint32_t stock_area;
     _Atomic uint32_t selected_custom;
     _Atomic uint32_t routeb_evidence;
+    _Atomic uintptr_t routeb_buffer; /* low 2 bits: 0 idle, 1 reserved, 2 held */
 } FxZ63PhotoTools;
 
 typedef struct {
@@ -94,6 +98,9 @@ int fx_z63_photo_tools_routeb_crop(const struct FxZ63PortState *, uint32_t forma
                                    uint8_t *dst, uint64_t dst_pitch,
                                    uint64_t dst_capacity,
                                    FxZ63PhotoRoiRect *out_roi);
+int fx_z63_photo_tools_routeb_af_map(const struct FxZ63PortState *,
+                                     const int32_t in_corners[4],
+                                     int32_t out_corners[4]);
 int fx_z63_photo_tools_routeb_liveview(const struct FxZ63PortState *,
                                        uint32_t view_w, uint32_t view_h,
                                        FxZ63RouteBView *out);
@@ -103,5 +110,29 @@ int fx_z63_photo_tools_routeb_af(const struct FxZ63PortState *,
                                  FxZ63RouteBAfBox *out);
 int fx_z63_photo_tools_routeb_observe(struct FxZ63PortState *, uint32_t evidence);
 int fx_z63_photo_tools_routeb_active(const struct FxZ63PortState *);
+int fx_z63_photo_tools_routeb_preimage_ok(void);
+FxResult fx_z63_photo_tools_routeb_select(struct FxZ63PortState *, uint32_t area);
+
+/* Production queue/view/AF route adapters. Every adapter calls the stock
+ * continuation unchanged when the compile gate, evidence gate, private ROI
+ * selection or runtime preimage check is not satisfied. */
+uint64_t fx_z63_photo_tools_routeb_jpeg(uint64_t channel, uint64_t request,
+                                        uint64_t job, uint64_t primary,
+                                        uint64_t file);
+uint64_t fx_z63_photo_tools_routeb_heif(uint64_t request, uint64_t callback,
+                                        uint64_t job);
+uint32_t fx_z63_photo_tools_routeb_lv_route(uint64_t session, uint64_t out);
+uint64_t fx_z63_photo_tools_routeb_af_route(uint64_t a0, uint64_t a1,
+                                            uint64_t a2, uint64_t a3,
+                                            uint64_t x4);
+
+/* Stock symbols, supplied by defsym stubs on target and host fixtures. */
+uint64_t fx_z63_photo_routeb_stock_jpeg(uint64_t, uint64_t);
+uint64_t fx_z63_photo_routeb_stock_heif(uint64_t, uint64_t);
+uint32_t fx_z63_photo_routeb_stock_lv(uint64_t, uint64_t);
+uint64_t fx_z63_photo_routeb_stock_af(uint64_t, uint64_t, uint64_t, uint64_t,
+                                      uint64_t);
+void *fx_z63_photo_routeb_alloc(uint32_t, uint32_t);
+void fx_z63_photo_routeb_release(void *);
 
 #endif

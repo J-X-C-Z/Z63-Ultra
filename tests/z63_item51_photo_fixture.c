@@ -12,6 +12,7 @@ static FxZ63RecordSession host_record;
 static int feature_allowed;
 uint32_t fx_test_z63_movie_state;
 int fx_test_z63_photo_preimage_ok = 1;
+int fx_test_z63_photo_routeb_preimages_ok = 1;
 
 static uint32_t setting_area, setting_tone, setting_release = 0u;
 static int allow_write = 1;
@@ -19,6 +20,71 @@ static int mismatch_area_readback;
 static int mismatch_after_area_write;
 static uint32_t mismatch_value;
 static uint32_t setting_writes;
+
+#if FX_Z63_ROUTE_B_PRODUCTION
+static void *routeb_live_alloc;
+static uint32_t routeb_alloc_calls, routeb_free_calls;
+static int routeb_alloc_fail;
+static uint8_t routeb_pool[26u * 1024u * 1024u];
+static uint64_t stock_jpeg_calls, stock_heif_calls, stock_lv_calls, stock_af_calls;
+static uint64_t stock_jpeg_req_d, stock_jpeg_req_f;
+static uint64_t stock_heif_req_d;
+static uint64_t stock_jpeg_result;
+static uint32_t stock_lv_w, stock_lv_h;
+static int32_t stock_af_corners[4];
+static int stock_af_write;
+
+uint64_t fx_z63_photo_routeb_stock_jpeg(uint64_t channel, uint64_t request) {
+    (void)channel;
+    ++stock_jpeg_calls;
+    const uint8_t *req = (const uint8_t *)(uintptr_t)request;
+    memcpy(&stock_jpeg_req_d, req + 8u, sizeof(stock_jpeg_req_d));
+    memcpy(&stock_jpeg_req_f, req + 16u, sizeof(stock_jpeg_req_f));
+    return stock_jpeg_result;
+}
+
+uint64_t fx_z63_photo_routeb_stock_heif(uint64_t request, uint64_t callback) {
+    (void)callback;
+    ++stock_heif_calls;
+    memcpy(&stock_heif_req_d, (const void *)(uintptr_t)request,
+           sizeof(stock_heif_req_d));
+    return 0u;
+}
+
+uint32_t fx_z63_photo_routeb_stock_lv(uint64_t session, uint64_t out) {
+    (void)session;
+    ++stock_lv_calls;
+    uint16_t w = (uint16_t)stock_lv_w, h = (uint16_t)stock_lv_h;
+    memcpy((uint8_t *)(uintptr_t)out + 0x10u, &w, sizeof(w));
+    memcpy((uint8_t *)(uintptr_t)out + 0x12u, &h, sizeof(h));
+    return 1u;
+}
+
+uint64_t fx_z63_photo_routeb_stock_af(uint64_t a0, uint64_t a1, uint64_t a2,
+                                      uint64_t a3, uint64_t x4) {
+    (void)a0; (void)a1; (void)a3; (void)x4;
+    ++stock_af_calls;
+    if (a2 && stock_af_write)
+        memcpy((void *)(uintptr_t)a2, stock_af_corners,
+               sizeof(stock_af_corners));
+    return 0u;
+}
+
+void *fx_z63_photo_routeb_alloc(uint32_t bytes, uint32_t pool) {
+    (void)pool;
+    ++routeb_alloc_calls;
+    if (routeb_alloc_fail || routeb_live_alloc ||
+        bytes > sizeof(routeb_pool))
+        return 0;
+    routeb_live_alloc = routeb_pool;
+    return routeb_live_alloc;
+}
+
+void fx_z63_photo_routeb_release(void *memory) {
+    ++routeb_free_calls;
+    if (memory && memory == routeb_live_alloc) routeb_live_alloc = 0;
+}
+#endif
 
 FxZ63PortState *fx_z63_port_state(void) { return &host_port; }
 FxZ63RecordSession *fx_z63_record_session_state(void) { return &host_record; }
@@ -81,6 +147,19 @@ static void init_port(void) {
     mismatch_after_area_write = 0;
     setting_writes = 0u;
     ui_stock_enter_calls = 0;
+    fx_test_z63_photo_routeb_preimages_ok = 1;
+#if FX_Z63_ROUTE_B_PRODUCTION
+    routeb_live_alloc = 0;
+    routeb_alloc_calls = routeb_free_calls = 0u;
+    routeb_alloc_fail = 0;
+    stock_jpeg_calls = stock_heif_calls = stock_lv_calls = stock_af_calls = 0u;
+    stock_jpeg_req_d = stock_jpeg_req_f = stock_heif_req_d = 0u;
+    stock_jpeg_result = 0u;
+    stock_lv_w = 1600u;
+    stock_lv_h = 1066u;
+    memset(stock_af_corners, 0, sizeof(stock_af_corners));
+    stock_af_write = 1;
+#endif
 }
 
 static void test_photo_tools_state(void) {
@@ -715,9 +794,322 @@ static void test_route_b_frame(void) {
     }
 }
 
+#if FX_Z63_ROUTE_B_PRODUCTION
+#define ROUTE_B_STRIDE_MAX 9088u
+static uint8_t routeb_src[4032u * ROUTE_B_STRIDE_MAX];
+static int routeb_src_ready;
+static uint8_t routeb_fake_k[0x800];
+static uint8_t routeb_fake_p[0x100];
+static uint8_t routeb_fake_f[0x100];
+static uint8_t routeb_fake_c[0x2600];
+static uint8_t routeb_fake_s[0x400];
+
+static void rb_put16(void *base, size_t off, uint16_t v) {
+    memcpy((uint8_t *)base + off, &v, sizeof(v));
+}
+
+static void rb_put32(void *base, size_t off, uint32_t v) {
+    memcpy((uint8_t *)base + off, &v, sizeof(v));
+}
+
+static void rb_put64(void *base, size_t off, uint64_t v) {
+    memcpy((uint8_t *)base + off, &v, sizeof(v));
+}
+
+static uint16_t rb_get16(const void *base, size_t off) {
+    uint16_t v = 0u;
+    memcpy(&v, (const uint8_t *)base + off, sizeof(v));
+    return v;
+}
+
+#if FX_Z63_ROUTE_B_PRODUCTION
+static uint32_t rb_get32(const void *base, size_t off) {
+    uint32_t v = 0u;
+    memcpy(&v, (const uint8_t *)base + off, sizeof(v));
+    return v;
+}
+
+static uint64_t rb_get64(const void *base, size_t off) {
+    uint64_t v = 0u;
+    memcpy(&v, (const uint8_t *)base + off, sizeof(v));
+    return v;
+}
+#endif
+
+static void routeb_fill_src(void) {
+    if (routeb_src_ready) return;
+    for (size_t i = 0u; i < sizeof(routeb_src); i += 4096u)
+        routeb_src[i] = (uint8_t)((i >> 12) ^ (i >> 20) ^ 0x5au);
+    for (size_t i = 1u; i < sizeof(routeb_src); ++i)
+        routeb_src[i] = (uint8_t)(routeb_src[i - 1u] * 131u + 17u);
+    routeb_src_ready = 1;
+}
+
+static void routeb_fake_context(uint32_t format, uint16_t pitch) {
+    routeb_fill_src();
+    memset(routeb_fake_k, 0, sizeof(routeb_fake_k));
+    memset(routeb_fake_p, 0, sizeof(routeb_fake_p));
+    memset(routeb_fake_f, 0, sizeof(routeb_fake_f));
+    memset(routeb_fake_c, 0, sizeof(routeb_fake_c));
+    rb_put32(routeb_fake_k, 0u, 7u);
+    rb_put64(routeb_fake_k, 0x600u, (uint64_t)(uintptr_t)routeb_fake_p);
+    rb_put64(routeb_fake_k, 0x620u, (uint64_t)(uintptr_t)routeb_fake_f);
+    rb_put64(routeb_fake_k, 0x710u, (uint64_t)(uintptr_t)routeb_fake_c);
+    rb_put32(routeb_fake_c, 0x26cu, FX_Z63_PHOTO_AREA_FX);
+    rb_put32(routeb_fake_c, 0x294u, 0u);
+    rb_put32(routeb_fake_c, 0x2fcu, format == FX_Z63_ROUTE_B_HEIF ? 1u : 0u);
+    rb_put32(routeb_fake_c, 0x71u, 0u);
+    rb_put32(routeb_fake_c, 0x2578u, 0u);
+    uint8_t *d = routeb_fake_p + 0x30u;
+    rb_put32(d, 0x00u, 0u);
+    rb_put32(d, 0x04u, format == FX_Z63_ROUTE_B_HEIF ? 3u : 0u);
+    rb_put16(d, 0x08u, pitch);
+    rb_put16(d, 0x0au, pitch);
+    rb_put16(d, 0x0cu, 6048u);
+    rb_put16(d, 0x0eu, 4032u);
+    rb_put16(d, 0x10u, 6048u);
+    rb_put16(d, 0x12u, 4032u);
+    rb_put16(d, 0x14u, 8u);
+    rb_put16(d, 0x16u, 4u);
+    rb_put64(d, 0x18u, (uint64_t)(uintptr_t)routeb_src);
+    rb_put64(d, 0x20u, (uint64_t)(uintptr_t)routeb_src +
+                         (uint64_t)pitch * 4032u);
+}
+
+static void routeb_test_enable(FxZ63PortState *p, uint32_t area) {
+    init_port();
+    assert(fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_ALL));
+    assert(fx_z63_photo_tools_routeb_select(p, area) == FX_OK);
+    assert(fx_z63_photo_tools_routeb_active(p));
+}
+
+static void routeb_check_rows(const uint8_t *dst, uint32_t pitch,
+                              uint32_t top, uint32_t height) {
+    for (uint32_t y = 0u; y < height; ++y) {
+        const uint8_t *row = dst + (size_t)y * pitch;
+        const uint8_t *src = routeb_src + (size_t)(top + y) * pitch;
+        assert(row[0] == src[0] && row[7] == src[7]);
+        assert(memcmp(row + 64u, src + 64u, 128u) == 0);
+        assert(row[pitch - 1u] == src[pitch - 1u]);
+    }
+}
+
+static void test_routeb_geometry(void) {
+    FxZ63PortState *p = &host_port;
+    routeb_test_enable(p, FX_Z63_PHOTO_AREA_239);
+    assert(setting_writes == 0u && setting_area == FX_Z63_PHOTO_AREA_FX);
+    assert(fx_z63_photo_tools_image_area(p) == FX_Z63_PHOTO_AREA_FX);
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_169) ==
+           FX_CAPABILITY);
+    FxZ63RouteBView view;
+    assert(fx_z63_photo_tools_routeb_liveview(p, 1600u, 1066u, &view));
+    assert(view.width == 1600u && view.height == 668u && view.stride == 1600u);
+    assert(fx_z63_photo_tools_routeb_liveview(p, 1000u, 200u, &view));
+    assert(view.width == 478u && view.height == 200u);
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_6524) == FX_OK);
+    assert(fx_z63_photo_tools_routeb_liveview(p, 1600u, 1066u, &view));
+    assert(view.width == 1600u && view.height == 590u);
+
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_239) == FX_OK);
+    rb_put32(routeb_fake_s, 0x380u, 0x1000u);
+    rb_put32(routeb_fake_s, 0x388u, 0x1000u);
+    rb_put32(routeb_fake_s, 0x390u, FX_Z63_PHOTO_AREA_FX);
+    _Alignas(8) uint8_t lv_out[0x20];
+    memset(lv_out, 0, sizeof(lv_out));
+    assert(fx_z63_photo_tools_routeb_lv_route(
+               (uint64_t)(uintptr_t)routeb_fake_s,
+               (uint64_t)(uintptr_t)lv_out) == 1u);
+    assert(rb_get16(lv_out, 0x10u) == 1600u && rb_get16(lv_out, 0x12u) == 668u);
+    assert(rb_get32(routeb_fake_s, 0x390u) == FX_Z63_PHOTO_AREA_FX);
+    int32_t in[4] = {100 << 8, 800 << 8, 2000 << 8, 3000 << 8};
+    int32_t out[4] = {0, 0, 0, 0};
+    assert(fx_z63_photo_tools_routeb_af_map(p, in, out));
+    assert(out[0] == (100 << 8) && out[1] == ((800 - 752) << 8));
+    assert(out[2] == (2000 << 8) && out[3] == ((3000 - 752) << 8));
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_6524) == FX_OK);
+    assert(fx_z63_photo_tools_routeb_af_map(p, in, out));
+    assert(out[1] == 0 && out[3] == ((3000 - 900) << 8));
+    int32_t bad[4] = {7000 << 8, 0, 7000 << 8, 100};
+    assert(!fx_z63_photo_tools_routeb_af_map(p, bad, out));
+
+    assert(fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_QUEUE));
+    assert(!fx_z63_photo_tools_routeb_active(p));
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_239) ==
+           FX_CAPABILITY);
+    assert(fx_z63_photo_tools_rollback(p) == FX_OK);
+    assert(atomic_load_explicit(&p->photo.selected_custom, memory_order_acquire) == 0u);
+    assert(atomic_load_explicit(&p->photo.routeb_evidence, memory_order_acquire) == 0u);
+}
+
+static void test_routeb_jpeg_route(void) {
+    FxZ63PortState *p = &host_port;
+    routeb_test_enable(p, FX_Z63_PHOTO_AREA_239);
+    routeb_fake_context(FX_Z63_ROUTE_B_JPEG, 6048u);
+    uint8_t original_d[0x28];
+    memcpy(original_d, routeb_fake_p + 0x30u, sizeof(original_d));
+    _Alignas(8) uint8_t req[0x60];
+    memset(req, 0, sizeof(req));
+    uint64_t d = (uint64_t)(uintptr_t)(routeb_fake_p + 0x30u);
+    uint64_t fdesc = (uint64_t)(uintptr_t)(routeb_fake_f + 0x38u);
+    rb_put64(req, 0x08u, d);
+    rb_put64(req, 0x10u, fdesc);
+    assert(fx_z63_photo_tools_routeb_jpeg(0u, (uint64_t)(uintptr_t)req,
+               (uint64_t)(uintptr_t)routeb_fake_k,
+               (uint64_t)(uintptr_t)routeb_fake_p,
+               (uint64_t)(uintptr_t)routeb_fake_f) == 0u);
+    assert(stock_jpeg_calls == 1u && routeb_alloc_calls == 1u);
+    assert(stock_jpeg_req_f == fdesc);
+    assert(stock_jpeg_req_d != d);
+    const uint8_t *copy = (const uint8_t *)(uintptr_t)stock_jpeg_req_d;
+    assert(rb_get16(copy, 0x0cu) == 6048u && rb_get16(copy, 0x0eu) == 2528u);
+    assert(rb_get16(copy, 0x10u) == 6048u && rb_get16(copy, 0x12u) == 2528u);
+    assert(rb_get16(copy, 0x08u) == 6048u && rb_get16(copy, 0x14u) == 0u &&
+           rb_get16(copy, 0x16u) == 0u);
+    uint64_t base = rb_get64(copy, 0x18u);
+    assert(base == (uint64_t)(uintptr_t)routeb_live_alloc);
+    assert(rb_get64(copy, 0x20u) == base + 2528u * 6048u);
+    routeb_check_rows((const uint8_t *)(uintptr_t)base, 6048u, 752u, 2528u);
+    assert(memcmp(original_d, routeb_fake_p + 0x30u, sizeof(original_d)) == 0);
+    assert(rb_get64(req, 0x08u) == d);
+
+    assert(fx_z63_photo_tools_routeb_jpeg(0u, (uint64_t)(uintptr_t)req,
+               (uint64_t)(uintptr_t)routeb_fake_k,
+               (uint64_t)(uintptr_t)routeb_fake_p,
+               (uint64_t)(uintptr_t)routeb_fake_f) == 0u);
+    assert(stock_jpeg_calls == 2u && stock_jpeg_req_d == d &&
+           routeb_alloc_calls == 1u);
+    assert(fx_z63_photo_tools_rollback(p) == FX_OK);
+    assert(routeb_free_calls == 1u && routeb_live_alloc == 0);
+}
+
+static void test_routeb_heif_route(void) {
+    FxZ63PortState *p = &host_port;
+    routeb_test_enable(p, FX_Z63_PHOTO_AREA_6524);
+    routeb_fake_context(FX_Z63_ROUTE_B_HEIF, ROUTE_B_STRIDE_MAX);
+    uint8_t original_d[0x28];
+    memcpy(original_d, routeb_fake_p + 0x30u, sizeof(original_d));
+    _Alignas(8) uint8_t req[0x10];
+    memset(req, 0, sizeof(req));
+    uint64_t d = (uint64_t)(uintptr_t)(routeb_fake_p + 0x30u);
+    rb_put64(req, 0u, d);
+    assert(fx_z63_photo_tools_routeb_heif((uint64_t)(uintptr_t)req, 0x1234u,
+               (uint64_t)(uintptr_t)routeb_fake_k) == 0u);
+    assert(stock_heif_calls == 1u && routeb_alloc_calls == 1u);
+    assert(stock_heif_req_d != d);
+    const uint8_t *copy = (const uint8_t *)(uintptr_t)stock_heif_req_d;
+    assert(rb_get16(copy, 0x0cu) == 6048u && rb_get16(copy, 0x0eu) == 2232u);
+    assert(rb_get16(copy, 0x10u) == 6048u && rb_get16(copy, 0x12u) == 2232u);
+    assert(rb_get16(copy, 0x08u) == ROUTE_B_STRIDE_MAX &&
+           rb_get16(copy, 0x14u) == 0u && rb_get16(copy, 0x16u) == 0u);
+    uint64_t base = rb_get64(copy, 0x18u);
+    assert(base == (uint64_t)(uintptr_t)routeb_live_alloc);
+    assert(rb_get64(copy, 0x20u) == base + 2232u * ROUTE_B_STRIDE_MAX);
+    routeb_check_rows((const uint8_t *)(uintptr_t)base, ROUTE_B_STRIDE_MAX,
+                      900u, 2232u);
+    assert(memcmp(original_d, routeb_fake_p + 0x30u, sizeof(original_d)) == 0);
+    assert(rb_get64(req, 0u) == d);
+    assert(fx_z63_photo_tools_rollback(p) == FX_OK);
+    assert(routeb_free_calls == 1u && routeb_live_alloc == 0);
+}
+
+static uint64_t routeb_call_jpeg(uint8_t *req) {
+    return fx_z63_photo_tools_routeb_jpeg(0u, (uint64_t)(uintptr_t)req,
+               (uint64_t)(uintptr_t)routeb_fake_k,
+               (uint64_t)(uintptr_t)routeb_fake_p,
+               (uint64_t)(uintptr_t)routeb_fake_f);
+}
+
+static void test_routeb_fail_closed(void) {
+    FxZ63PortState *p = &host_port;
+    routeb_test_enable(p, FX_Z63_PHOTO_AREA_239);
+    routeb_fake_context(FX_Z63_ROUTE_B_JPEG, 6048u);
+    _Alignas(8) uint8_t req[0x60];
+    memset(req, 0, sizeof(req));
+    uint64_t d = (uint64_t)(uintptr_t)(routeb_fake_p + 0x30u);
+    rb_put64(req, 0x08u, d);
+    rb_put64(req, 0x10u, (uint64_t)(uintptr_t)(routeb_fake_f + 0x38u));
+
+    routeb_alloc_fail = 1;
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_calls == 1u &&
+           stock_jpeg_req_d == d && routeb_alloc_calls == 1u);
+    assert(atomic_load_explicit(&p->photo.routeb_buffer, memory_order_acquire) == 0u);
+    routeb_alloc_fail = 0;
+
+    rb_put32(routeb_fake_c, 0x26cu, FX_Z63_PHOTO_AREA_DX);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    rb_put32(routeb_fake_c, 0x26cu, FX_Z63_PHOTO_AREA_FX);
+    rb_put32(routeb_fake_c, 0x2fcu, 1u);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    rb_put32(routeb_fake_c, 0x2fcu, 0u);
+    rb_put32(routeb_fake_c, 0x294u, 2u);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    rb_put32(routeb_fake_c, 0x294u, 0u);
+    rb_put32(routeb_fake_c, 0x71u, 1u);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    rb_put32(routeb_fake_c, 0x71u, 0u);
+
+    uint8_t *desc = routeb_fake_p + 0x30u;
+    rb_put16(desc, 0x08u, 6016u);
+    rb_put16(desc, 0x0au, 6016u);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    routeb_fake_context(FX_Z63_ROUTE_B_JPEG, 6048u);
+    desc = routeb_fake_p + 0x30u;
+    rb_put16(desc, 0x16u, 6u);
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    assert(routeb_alloc_calls == 1u);
+
+    routeb_fake_context(FX_Z63_ROUTE_B_JPEG, 6048u);
+    assert(fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_QUEUE));
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    assert(fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_ALL));
+    fx_test_z63_photo_routeb_preimages_ok = 0;
+    assert(routeb_call_jpeg(req) == 0u && stock_jpeg_req_d == d);
+    fx_test_z63_photo_routeb_preimages_ok = 1;
+
+    assert(fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_ALL));
+    stock_af_corners[0] = 7000 << 8; stock_af_corners[1] = 0;
+    stock_af_corners[2] = 7000 << 8; stock_af_corners[3] = 100;
+    int32_t unchanged[4] = {0, 0, 0, 0};
+    assert(fx_z63_photo_tools_routeb_af_route(
+               0u, 0u, (uint64_t)(uintptr_t)unchanged, 0u, 0u) == 0u);
+    assert(memcmp(unchanged, stock_af_corners, sizeof(unchanged)) == 0);
+}
+#endif
+
+#if !FX_Z63_ROUTE_B_PRODUCTION
+static void test_routeb_compile_gate_closed(void) {
+    FxZ63PortState *p = &host_port;
+    init_port();
+    assert(!fx_z63_photo_tools_routeb_observe(p, FX_Z63_ROUTE_B_EVIDENCE_ALL));
+    assert(!fx_z63_photo_tools_routeb_active(p));
+    assert(fx_z63_photo_tools_routeb_select(p, FX_Z63_PHOTO_AREA_239) ==
+           FX_CAPABILITY);
+    FxZ63RouteBView view;
+    assert(!fx_z63_photo_tools_routeb_liveview(p, 1600u, 1066u, &view));
+    FxZ63PhotoRoiRect roi;
+    uint8_t probe = 0u;
+    FxZ63PhotoRoiPlane plane = {6048u, 4032u, 1u, 1u, 1u, 6048u, 0u, 4032u * 6048u};
+    assert(!fx_z63_photo_tools_routeb_crop(p, FX_Z63_ROUTE_B_JPEG,
+                                           &probe, &plane, &probe, 6048u, 1u,
+                                           &roi));
+    int32_t in[4] = {100 << 8, 800 << 8, 2000 << 8, 3000 << 8};
+    int32_t out[4] = {1, 2, 3, 4};
+    assert(!fx_z63_photo_tools_routeb_af_map(p, in, out));
+    assert(out[0] == 1 && out[1] == 2 && out[2] == 3 && out[3] == 4);
+}
+#endif
+
 int main(void) {
     test_photo_roi_copy();
     test_route_b_frame();
+#if FX_Z63_ROUTE_B_PRODUCTION
+    test_routeb_geometry();
+    test_routeb_jpeg_route();
+    test_routeb_heif_route();
+    test_routeb_fail_closed();
+#else
+    test_routeb_compile_gate_closed();
+#endif
     test_photo_tools_state();
     test_image_area_layout();
     test_area_layout();

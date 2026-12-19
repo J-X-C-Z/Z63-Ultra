@@ -33,25 +33,54 @@ class Item51PhotoTests(unittest.TestCase):
         self.assertIsNotNone(compiler, "Clang or GCC is required")
         build = ROOT / "build"
         build.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="z63-item51-photo-", dir=build) as temporary:
-            binary = Path(temporary) / "fixture.exe"
-            command = [
-                compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wconversion",
-                "-Wshadow", "-I", "include", "-I", "src", "-I",
-                "src/platform/z63_c201", "-I", "core/extension_gate", "-I",
-                "adapters/fenestra",
-                "src/platform/z63_c201/item51.c",
-                "src/platform/z63_c201/photo_roi.c",
-                "src/platform/z63_c201/photo_tools.c",
-                "src/platform/z63_c201/photo_menu.c",
-                "src/memory.c",
-                "tests/z63_item51_photo_fixture.c",
-                "-o", str(binary),
-            ]
-            built = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
-            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=10)
-            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        for name, defines in (("default", ()), ("routeb", ("-DFX_Z63_ROUTE_B_PRODUCTION=1",))):
+            with tempfile.TemporaryDirectory(prefix="z63-item51-photo-", dir=build) as temporary:
+                binary = Path(temporary) / "fixture.exe"
+                command = [
+                    compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wconversion",
+                    "-Wshadow", *defines, "-I", "include", "-I", "src", "-I",
+                    "src/platform/z63_c201", "-I", "core/extension_gate", "-I",
+                    "adapters/fenestra",
+                    "src/platform/z63_c201/item51.c",
+                    "src/platform/z63_c201/photo_roi.c",
+                    "src/platform/z63_c201/photo_tools.c",
+                    "src/platform/z63_c201/photo_menu.c",
+                    "src/memory.c",
+                    "tests/z63_item51_photo_fixture.c",
+                    "-o", str(binary),
+                ]
+                built = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=120)
+                self.assertEqual(built.returncode, 0, name + "\n" + built.stdout + built.stderr)
+                run = subprocess.run([str(binary)], cwd=ROOT, capture_output=True, text=True, timeout=30)
+                self.assertEqual(run.returncode, 0, name + "\n" + run.stdout + run.stderr)
+
+    def test_routeb_gate_default_and_verified_sites(self):
+        header = (ROOT / "src/platform/z63_c201/photo_tools.h").read_text(encoding="utf-8")
+        self.assertIn("#define FX_Z63_ROUTE_B_PRODUCTION 0", header)
+        self.assertIn("fx_z63_photo_tools_routeb_preimage_ok", header)
+        import build_z63_card_port as portbuild  # noqa: E402
+        self.assertEqual([x[0] for x in portbuild.ROUTE_B_SITES],
+                         [0x40E8F278, 0x40E8F764, 0x40E7A570, 0x40FDD540])
+        self.assertIn("src/platform/z63_c201/photo_routeb_routes.S",
+                      (ROOT / "host/build_z63_card_port.py").read_text(encoding="utf-8"))
+        original = os.environ.get("FENESTRA_Z63_ORIGINAL") or os.environ.get("Z63_STOCK_EG_201")
+        if not original:
+            self.skipTest("set FENESTRA_Z63_ORIGINAL or Z63_STOCK_EG_201 to verify Route B sites")
+        fw = Path(original).read_bytes()
+        routes = portbuild.routeb_routes(fw)
+        self.assertEqual(len(routes), 4)
+        self.assertEqual({r[0] for r in routes},
+                         {0x40E8F278, 0x40E8F764, 0x40E7A570, 0x40FDD540})
+        self.assertTrue(all(r[2] == 1 for r in routes))
+        # Shared getters/constructors and S+0x390/C+0x26C are never route sites.
+        forbidden = {0x4105FB64, 0x4105F830, 0x410565B0, 0x410568FC}
+        self.assertFalse(forbidden & {r[0] for r in routes})
+        old = os.environ.pop("FENESTRA_Z63_ROUTE_B", None)
+        try:
+            self.assertFalse(portbuild.routeb_enabled())
+        finally:
+            if old is not None:
+                os.environ["FENESTRA_Z63_ROUTE_B"] = old
 
     @unittest.skipUnless(os.environ.get("FENESTRA_Z63_ORIGINAL") or os.environ.get("Z63_STOCK_EG_201"),
                          "set FENESTRA_Z63_ORIGINAL or Z63_STOCK_EG_201 to a C2.01 EG image")
