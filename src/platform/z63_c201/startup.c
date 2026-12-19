@@ -4,6 +4,7 @@
 #include "card_boot_profile.h"
 #include "fenestra_startup_files.h"
 #include "fenestra_memory.h"
+#include "movie_trace.h"
 
 /* Present only in the ProRes-enabled Port build. */
 extern void fx_z63_prores_service(FxZ63PortState *) __attribute__((weak));
@@ -16,6 +17,7 @@ void fx_z63_startup_maintenance(FxZ63PortState *state) {
     if (state) fx_z63_gyro_tick(state);
 #endif
     if (fx_z63_prores_service) fx_z63_prores_service(state);
+    fx_z63_movie_trace_tick(state);
 }
 
 extern int fx_card_port_boot_aborted(void);

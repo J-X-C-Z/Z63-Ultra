@@ -708,17 +708,44 @@ int main(void) {
     FxNativePage *fen_page = fx_z63_menu_page(2u, 0x7000u);
     assert(fen_page != &g_setup_page);
     FxNativeDescriptor *fen_desc = (FxNativeDescriptor *)(uintptr_t)fen_page->descriptor;
-    assert(fen_desc->count == 8u); /* Switch, Status, 4 categories, Restore, Back */
+    assert(fen_desc->count == 9u); /* Switch, Status, Thermal, 4 categories, Restore, Back */
     const uint16_t *txt = 0;
     uint32_t txt_bytes = 0u;
     FxNativeRow *fen_rows = (FxNativeRow *)(uintptr_t)fen_desc->rows;
+    assert(fen_rows[2].word[6] == 0x7ff9u && fen_rows[2].word[0] == 3480u);
+    assert(!fx_z63_fenestra_gate_feature_enabled(&state1, Z63_FEATURE_THERMAL_STOP));
     fx_z63_menu_text(1, (int32_t)fen_rows[2].word[0], &txt, &txt_bytes);
-    assert(u16_eq(txt, u"照片功能 >"));
+    assert(u16_eq(txt, u"高码率温控: 原厂默认"));
+    FxNativeMenu *thermal_menu = (FxNativeMenu *)fen_page;
+    assert(row_select_cb(thermal_menu, 2u)(0) == 1u);
+    fx_z63_menu_text(1, (int32_t)fen_rows[2].word[0], &txt, &txt_bytes);
+    assert(u16_eq(txt, u"高码率温控: 仅预警"));
+    assert(fx_z63_fenestra_gate_feature_enabled(&state1, Z63_FEATURE_THERMAL_STOP) == 1);
+    assert(fx_z63_item51_thermal_policy(&state1) == FX_Z63_THERMAL_POLICY_WARN_ONLY);
+    assert(row_select_cb(thermal_menu, 2u)(0) == 1u);
+    fx_z63_menu_text(1, (int32_t)fen_rows[2].word[0], &txt, &txt_bytes);
+    assert(u16_eq(txt, u"高码率温控: 安全停录"));
+    assert(fx_z63_item51_thermal_policy(&state1) == FX_Z63_THERMAL_POLICY_SAFE_STOP);
+    assert(row_select_cb(thermal_menu, 2u)(0) == 1u);
+    fx_z63_menu_text(1, (int32_t)fen_rows[2].word[0], &txt, &txt_bytes);
+    assert(u16_eq(txt, u"高码率温控: 原厂默认"));
+    assert(fx_z63_item51_thermal_policy(&state1) == FX_Z63_THERMAL_POLICY_STOCK);
+    assert(!fx_z63_fenestra_gate_feature_enabled(&state1, Z63_FEATURE_THERMAL_STOP));
+    fx_z63_menu_text(1, 3474, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    fx_z63_menu_text(1, 3481, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"stock"));
+    fx_z63_menu_text(1, 3480, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"高码率温控: 原厂默认"));
+    fx_z63_menu_text(9, 3480, &txt, &txt_bytes);
+    assert(u16_eq(txt, u"高码率温控: 原厂默认"));
     fx_z63_menu_text(1, (int32_t)fen_rows[3].word[0], &txt, &txt_bytes);
-    assert(u16_eq(txt, u"视频功能 >"));
+    assert(u16_eq(txt, u"照片功能 >"));
     fx_z63_menu_text(1, (int32_t)fen_rows[4].word[0], &txt, &txt_bytes);
-    assert(u16_eq(txt, u"对焦与模型 >"));
+    assert(u16_eq(txt, u"视频功能 >"));
     fx_z63_menu_text(1, (int32_t)fen_rows[5].word[0], &txt, &txt_bytes);
+    assert(u16_eq(txt, u"对焦与模型 >"));
+    fx_z63_menu_text(1, (int32_t)fen_rows[6].word[0], &txt, &txt_bytes);
     assert(u16_eq(txt, u"系统与调试 >"));
 
     FxNativePage *photo_page = fx_z63_menu_page(2u, 0x7014u);
@@ -1189,7 +1216,7 @@ int main(void) {
     atomic_store(&state2.nraw.tier, FX_Z63_NRAW_HIGH);
     state2.prores_grade = 3u;
     state2.record.cfg_lo = 0x1234u;
-    assert(row_select_cb(fen_menu, 6u)(0) == 1u);
+    assert(row_select_cb(fen_menu, 7u)(0) == 1u);
     assert(state2.fenestra_master_on == 0u);
     assert(fx_z63_item51_master(&state2.item51) == 0);
     assert(fx_z63_item51_desq_ratio(&state2) == FX_Z63_DESQ_OFF);
