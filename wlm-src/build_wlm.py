@@ -61,6 +61,8 @@ def main() -> int:
     ap.add_argument("--python", default=sys.executable)
     ap.add_argument("--output-dir", type=Path,
                     default=REPO / "build" / "c201-integrated" / "card" / "FENESTRA")
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="accepted for make-card-pkg compatibility")
     args = ap.parse_args()
     sdk = args.fenestra_sdk.resolve(strict=True)
     out_dir = args.output_dir
