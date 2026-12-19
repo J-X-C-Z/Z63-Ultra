@@ -11,6 +11,7 @@
 #include "fenestra_ptp.h"
 #include "fenestra_services.h"
 #include "fenestra_sha256.h"
+#include "save_diag.h"
 #if defined(__aarch64__)
 #include "z63_debug_profile.h"
 #endif
@@ -20,6 +21,8 @@ extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);
 extern uint32_t fx_z63_journal_native_write(int32_t, const void *, uint32_t, uint32_t *, void *);
 extern uint32_t fx_z63_journal_native_remove(const char *);
 extern uint64_t fx_z63_menu_navigate(uint32_t page);
+extern const FxZ63SaveDiag *fx_z63_fenestra_gate_save_diag(void) __attribute__((weak));
+extern const FxZ63SaveDiag *fx_z63_lut3d_save_diag(void) __attribute__((weak));
 /* Unconfirmed C2.01 ABIs stay fail-closed behind weak/preimage-gated hooks. */
 extern int fx_z63_card_native_rename(const char *src, const char *dst) __attribute__((weak));
 extern int fx_z63_ui_tap_preimage_ok(void) __attribute__((weak));
@@ -481,6 +484,30 @@ static uint32_t diag_append_u32(char *buf, uint32_t cap, uint32_t pos, uint32_t 
     return pos;
 }
 
+static uint32_t diag_append_hex32(char *buf, uint32_t cap, uint32_t pos, uint32_t value) {
+    static const char hex[] = "0123456789ABCDEF";
+    char tmp[8];
+    for (uint32_t i = 0u; i < sizeof(tmp); ++i) {
+        tmp[sizeof(tmp) - 1u - i] = hex[value & 15u];
+        value >>= 4;
+    }
+    for (uint32_t i = 0u; i < sizeof(tmp) && pos + 1u < cap; ++i)
+        buf[pos++] = tmp[i];
+    return pos;
+}
+
+static uint32_t diag_append_save(char *buf, uint32_t cap, uint32_t pos,
+                                 const char *name, const FxZ63SaveDiag *diag) {
+    pos = diag_append_str(buf, cap, pos, name);
+    if (!diag) return diag_append_str(buf, cap, pos, "=none");
+    pos = diag_append_str(buf, cap, pos, "=");
+    pos = diag_append_u32(buf, cap, pos, diag->step);
+    pos = diag_append_str(buf, cap, pos, ":");
+    pos = diag_append_hex32(buf, cap, pos, diag->rc);
+    pos = diag_append_str(buf, cap, pos, ":");
+    return diag_append_u32(buf, cap, pos, diag->bytes);
+}
+
 static uint32_t diag_build(const FxZ63PortState *state, char *buf, uint32_t cap) {
     uint32_t pos = 0u;
     pos = diag_append_str(buf, cap, pos, "FENESTRA_DIAG v1\nmaster=");
@@ -501,6 +528,12 @@ static uint32_t diag_build(const FxZ63PortState *state, char *buf, uint32_t cap)
                           atomic_load_explicit(&state->ptp_route, memory_order_acquire));
     pos = diag_append_str(buf, cap, pos, " logs=");
     pos = diag_append_u32(buf, cap, pos, state->debug.log_count);
+    pos = diag_append_str(buf, cap, pos, "\n");
+    pos = diag_append_save(buf, cap, pos, "gate_save",
+                           fx_z63_fenestra_gate_save_diag ?
+                           fx_z63_fenestra_gate_save_diag() : 0);
+    pos = diag_append_save(buf, cap, pos, " lut_save",
+                           fx_z63_lut3d_save_diag ? fx_z63_lut3d_save_diag() : 0);
     pos = diag_append_str(buf, cap, pos, "\n");
     for (uint32_t i = 0u; i < state->debug.log_count; ++i) {
         const FxZ63DebugLog *entry =
