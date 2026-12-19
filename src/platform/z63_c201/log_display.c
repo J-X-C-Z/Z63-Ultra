@@ -19,15 +19,15 @@ extern uint8_t fx_test_log_index_ready;
 #define FX_LOG_INDEX_READY (fx_test_log_index_ready != 0u)
 #endif
 
-static uint32_t selected(void)
+static uint32_t selected(uint32_t file)
 {
-    uint32_t file = 0u, tone = 0u, type = 0u;
+    uint32_t tone = 0u, type = 0u;
     uint32_t tone_key = 0u;
     if (!atomic_load_explicit(&fx_card_port_phase, memory_order_acquire) ||
-        fx_z63_video_native_get(FX_Z63_LOG_FILE_TYPE_KEY, &file) != 1u ||
+        !fx_z63_item51_log_type(fx_z63_port_state(), &type) || !type ||
+        (!file && fx_z63_video_native_get(FX_Z63_LOG_FILE_TYPE_KEY, &file) != 1u) ||
         (tone_key = fx_z63_log_tone_key(file)) == 0u ||
         fx_z63_video_native_get(tone_key, &tone) != 1u ||
-        !fx_z63_item51_log_type(fx_z63_port_state(), &type) ||
         !fx_z63_log_custom_allowed(file, tone, type))
         return 0u;
     return type;
@@ -35,9 +35,11 @@ static uint32_t selected(void)
 
 uint64_t fx_log_label(const char *s, uint32_t slot, uint32_t group)
 {
-    if (s[0] == 'N' && s[1] == '-' && s[2] == 'L' && s[3] == 'o' &&
+    /* The stock refresh draws both codecs, even when the other is active. */
+    if (group == 70u && (slot == 2u || slot == 3u) && s &&
+        s[0] == 'N' && s[1] == '-' && s[2] == 'L' && s[3] == 'o' &&
         s[4] == 'g' && !s[5]) {
-        uint32_t type = selected();
+        uint32_t type = selected(slot == 2u ? FX_Z63_LOG_FILE_PRORES : FX_Z63_LOG_FILE_H265_10);
         if (type == FX_Z63_LOG_SLOG3)
             s = "S-Log3";
         if (type == FX_Z63_LOG_LOG3G10)
@@ -48,7 +50,7 @@ uint64_t fx_log_label(const char *s, uint32_t slot, uint32_t group)
 
 uint32_t fx_log_fill(void)
 {
-    uint32_t type = selected();
+    uint32_t type = selected(0u);
     return type ? 0x7013u + 2u * type : 0u;
 }
 
@@ -88,12 +90,14 @@ void fx_log_index(const uint32_t *id, Index *out)
 
 void fx_log_value(const uint32_t *obj, uint32_t kind, Value *out)
 {
-    if (!selected() || kind - 0xe700u > 2u)
+    if (!obj || !out || kind - 0xe700u > 2u)
         return;
     const uint32_t *field = obj + 0x94u / 4u + 3u * (kind - 0xe700u);
     if (field[0] != 1u || field[1] - 0x7015u > 3u)
         return;
     if (!FX_LOG_INDEX_READY)
         return;
+    uint32_t fill = fx_log_fill();
+    if (field[1] != fill && field[1] != fill + 1u) return;
     out->data = png(field[1], &out->bytes);
 }

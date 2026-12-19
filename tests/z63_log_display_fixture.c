@@ -52,9 +52,10 @@ static void set_tone(uint32_t value)
 static void check_label(const char *input, const char *expect)
 {
     memset(&label, 0, sizeof(label));
-    assert(fx_log_label(input, 7u, 70u) == 42u);
+    uint32_t slot = file == FX_Z63_LOG_FILE_PRORES ? 2u : file == FX_Z63_LOG_FILE_H265_10 ? 3u : 7u;
+    assert(fx_log_label(input, slot, 70u) == 42u);
     assert(!strcmp(label, expect));
-    assert(label_slot == 7u && label_group == 70u);
+    assert(label_slot == slot && label_group == 70u);
 }
 
 int main(void)
@@ -101,6 +102,10 @@ int main(void)
     assert(fx_log_fill() == 0u);
     atomic_store(&port.item51.allowed, FX_Z63_ITEM51_ALLOW_LOG_TYPE);
 
+    tone_prores = FX_Z63_LOG_TONE_SDR;
+    assert(fx_log_label("N-Log", 2u, 70u) == 42u && !strcmp(label, "N-Log"));
+    assert(fx_log_label("N-Log", 3u, 70u) == 42u && !strcmp(label, "S-Log3"));
+    assert(fx_log_label("N-Log", 3u, 71u) == 42u && !strcmp(label, "N-Log"));
     uint32_t expected_bytes[] = {460u, 638u, 483u, 656u};
     for (uint32_t id = 0x7014u; id <= 0x7019u; id++) {
         Index idx = {0};
@@ -123,6 +128,10 @@ int main(void)
     memset(&value, 0, sizeof(value));
     fx_log_value(object, 0xe700u, &value);
     assert(value.data && value.bytes == 460u);
+    object[0x98u / 4u] = 0x7017u;
+    fx_log_value(object, 0xe700u, &value);
+    assert(value.bytes == 460u);
+    object[0x98u / 4u] = 0x7015u;
     set_tone(FX_Z63_LOG_TONE_SDR);
     memset(&value, 0, sizeof(value));
     fx_log_value(object, 0xe700u, &value);
