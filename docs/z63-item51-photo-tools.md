@@ -85,3 +85,48 @@ expected keys/values.
   NX Studio/external-viewer output remain unverified.
 - The i-menu picker and Fn image-area strip are separate stock pages and are
   not projected in this slice.
+
+## SDR HEIF route and encode-chain gate slice (2026-12-19)
+
+Source: unmodified Nikon Z6III C2.01 `eg.bi` (SHA-256
+`236bbd874e0942fd91fb54a99af456f4ebcc0fd966af930753c43efd1839fe87`).
+This slice installs no stock route and keeps the SDR HEIF submenu/state
+fail-closed: `fx_z63_photo_tools_sdr_heif_wired()` is `0` on AArch64 and
+host test builds default it to `0`.
+
+- `fx_z63_photo_tools_sdr_preimage_ok()` pins the eight route windows and ten
+  encode-chain windows in `host/z63_item51_preimages.py`; on AArch64 it checks
+  the exact stock instruction words, and any mismatch closes the menu, route
+  and selection.
+- `fx_z63_photo_tools_sdr_route_ready()` is the single gate: feature master
+  and `photo_tools` gate, wired flag, SDR preimages, ordinary still release,
+  not recording, tone readback `0` (SDR), stock image area, RAW uncropped off,
+  and `sdr_heif` selected.
+- `fx_z63_photo_tools_sdr_effective_mode(port, stock_mode, combo)` maps only
+  stock JPEG `0` to HEIF `1` when the gate is ready and combo is `0` or `3`;
+  stock HLG/HEIF (`1`), RAW (`2`), other combos and any failed gate return the
+  stock mode unchanged.
+- `fx_z63_photo_tools_sdr_chain_mode(port, stock_mode, combo, dcf_type,
+  container_job)` adds the next fail-closed consistency check: an SDR HEIF
+  override is returned only when DCF type is HEIF (`1`) and container job is
+  HEIF (`3`); any mismatch falls back to the stock mode. Stock HLG/RAW
+  pass-through is unchanged.
+
+Encoding-chain call sites verified statically from the same image (not
+executed on hardware in this slice): ctx+`0x2FC` mode read and `mode == 1`
+branch at `0x40E94108`/`0x40E9410C`/`0x40E94110`; encode job call
+`0x40E941DC -> 0x40E5FAE4`; serialized worker `0x40E5FB20 -> 0x40C9662C`;
+worker step calls `0x40C96764`/`0x40C96868 -> 0x40C96DAC`; config/descriptor
+preparation `0x40C96DF8 -> 0x40C98378` and `0x40C96E04 -> 0x40C98564`; a
+job-param `+0x18 == 1` flag (initialized to 1 by the job block; not yet
+proven to equal `ctx+0x2FC`) copied to encoder descriptor byte 0 at
+`0x40C96E44`/`0x40C96E4C`/`0x40C96E5C`; descriptor validation
+`0x40C96E64 -> 0x40C5B220`; submit at `0x40C96EB4 -> 0x40C5B238`; dispatch
+`0x40C41C58`/`0x40C41C5C`/`0x40C41C60`/`0x40C41C78 -> 0x40C537D0`; register
+submit/wait `0x40C53848`/`0x40C5385C`/`0x40C538CC`/`0x40C5391C` and encoded
+length store `0x40C539B0`; stream copy `0x40E5FF04 -> 0x40C964D4` and wrapper
+`0x40E9421C -> 0x40E5FEF0`; stock BMFF writer `0x406F77E0 -> 0x40CCF56C`,
+`0x406F7804 -> 0x40CCF5D8`, and box construction `0x40CCF5C4 -> 0x40CD0CE0`.
+This is only static call-site evidence; hardware encoder acceptance, request
+retirement, output pixel validity, `.HIF` naming and failure rollback still
+need camera/QEMU acceptance before enabling the wired flag.

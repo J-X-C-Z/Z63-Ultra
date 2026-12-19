@@ -34,7 +34,7 @@ uint64_t fx_z63_photo_area_item(uint32_t setting) {
 uint32_t fx_z63_photo_sdr_open(void *context) {
     (void)context;
     FxZ63PortState *port = fx_z63_port_state();
-    return fx_z63_photo_tools_menu_allowed(port) ? 1u : 0u;
+    return fx_z63_photo_tools_sdr_menu_allowed(port) ? 1u : 0u;
 }
 
 static uint32_t photo_sdr_choice(int heif) {
