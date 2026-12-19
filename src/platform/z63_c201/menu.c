@@ -2191,7 +2191,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
         {u"高码率温控: 原厂默认", u"高码率温控: 仅预警", u"高码率温控: 安全停录"},
         {u"高码率温控: 原厂默认", u"高码率温控: 只预警", u"高码率温控: 安全停录"},
     };
-    static const uint16_t back[2][8] = {u"返回", u"返回"};
+    static const uint16_t back[2][8] = {u"", u""};
     static const uint16_t category_entry[4][2][16] = {
         {u"照片功能 >", u"相片功能 >"},
         {u"视频功能 >", u"短片功能 >"},
@@ -2357,7 +2357,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
             {u"LUT 强度 / 类型"}, {u"LUT 強度 / 類型"},
         };
         static const uint16_t lut_back[2][8] = {
-            {u"返回"}, {u"返回"},
+            {u""}, {u""},
         };
         static const uint16_t lut_strength_choice[4][2][12] = {
             {u"✓ 100%", u"100%"}, {u"✓ 75%", u"75%"},
