@@ -7,6 +7,7 @@
 #include "movie_trace.h"
 #include "fenestra_gate.h"
 #include "z63_feature_catalog.h"
+#include "boot_timing.h"
 
 /* Present only in the ProRes-enabled Port build. */
 extern void fx_z63_prores_service(FxZ63PortState *) __attribute__((weak));
@@ -38,22 +39,9 @@ extern uint32_t fx_z63_journal_native_remove(const char *);
 static int ready(void) { return !fx_card_port_boot_aborted() && fx_card_port_card_mounted(); }
 
 static void bootdiag(const char *stage, FxResult result) {
-    int32_t fd = fx_z63_journal_native_open("A:\\FENESTRA\\BOOTDIAG.TXT", 0x301u, 0u);
-    if (fd < 0) return;
-    char line[80]; uint32_t n = 0u;
-    while (stage && *stage && n + 1u < sizeof(line)) line[n++] = *stage++;
-    if (n + 16u < sizeof(line)) {
-        line[n++] = ' '; line[n++] = 'r'; line[n++] = '=';
-        uint32_t v = (uint32_t)result; char digits[10]; uint32_t m = 0u;
-        if (!v) digits[m++] = '0';
-        while (v && m < sizeof(digits)) { digits[m++] = (char)('0' + v % 10u); v /= 10u; }
-        while (m) line[n++] = digits[--m];
-        line[n++] = '\r'; line[n++] = '\n';
-    }
-    uint32_t done = 0u; (void)fx_z63_journal_native_write(fd, line, n, &done, 0);
-    (void)fx_card_boot_close(0, fd);
+    (void)result;
+    fx_z63_bootdiag_write(stage);
 }
-
 static int32_t open_record(const char *path, uint32_t flags, uint32_t attributes) {
     if (flags || attributes || !ready()) return (int32_t)INTERRUPTED;
     return fx_card_boot_open(0, path, FX_TEXT_READ);

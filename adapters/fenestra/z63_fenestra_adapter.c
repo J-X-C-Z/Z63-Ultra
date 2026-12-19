@@ -173,7 +173,7 @@ int z63_fenestra_adapter_init(z63_fenestra_adapter_t *adapter,
     for (size_t i = 0u; i < count; ++i) {
         if (z63_extension_gate_register(&adapter->gate, &catalog[i]) < 0) {
             adapter->last_result = Z63_GATE_ERR_INVALID;
-            return adapter->last_result;
+            continue;
         }
     }
     adapter->initialized = 1;

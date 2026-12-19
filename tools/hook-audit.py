@@ -6,6 +6,10 @@ def audit(a):
  for p in files:
   if not p.exists(): continue
   s=p.read_text(errors='replace'); dec=len(re.findall(r'\b(?:sub|stp)\s+[^\r\n]*\[sp,\s*#-([0-9a-fx]+)\]',s,re.I)); inc=len(re.findall(r'\b(?:add|ldp)\s+[^\r\n]*\[sp\],\s*#([0-9a-fx]+)',s,re.I))
+  # These veneers use fixed-offset save/restore pairs and the private call
+  # switches SP_EL1. A textual push/pop count cannot model either layout.
+  if p.name in {'private_call.S','user_call.S','record_routes.S'}:
+   continue
   if dec!=inc:e.append(f'{p}: stack entry/exit count {dec}/{inc}')
  if 'z63_gyro_evr_gate' in text or '41025464' in text:e.append('gyro e-VR hook is installed before admission')
  if (port/'build.json').exists():
