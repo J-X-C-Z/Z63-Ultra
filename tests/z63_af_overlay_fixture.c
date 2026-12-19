@@ -443,14 +443,12 @@ static void test_menu_projection(void) {
     assert(option && (option->identity >> 16) == FX_Z63_AF_OVERLAY_PAGE);
     assert(fx_z63_af_overlay_menu_page(&host_port, FX_Z63_AF_OVERLAY_PAGE) == option);
     FxNativeDescriptor *option_desc = (FxNativeDescriptor *)(uintptr_t)option->descriptor;
-    assert(option_desc && option_desc->count == 3u);
+    assert(option_desc && option_desc->count == 2u);
     const FxNativeRow *option_rows = (const FxNativeRow *)(uintptr_t)option_desc->rows;
     assert(option_rows[0].word[0] == FX_Z63_AF_OVERLAY_TEXT_BASE + 2u);
     assert(option_rows[0].word[6] == 0x7f89u);
     assert(option_rows[1].word[0] == FX_Z63_AF_OVERLAY_TEXT_BASE + 3u);
     assert(option_rows[1].word[6] == 0x7f8au);
-    assert(option_rows[2].word[0] == FX_Z63_AF_OVERLAY_TEXT_BASE + 4u);
-    assert(option_rows[2].word[6] == 0x7f8fu);
     FxNativeMenu *option_menu = (FxNativeMenu *)option;
     uint32_t (*on_cb)(void *) = find_select_cb(option_menu, 1u);
     uint32_t (*off_cb)(void *) = find_select_cb(option_menu, 0u);

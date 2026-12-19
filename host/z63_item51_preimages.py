@@ -223,6 +223,8 @@ WINDOWS = (
     ("prores.fourcc", 0x40CEB2C0, 0x38, "294d0a2fea141ce9b4c2a566f9d49c07e5be67ba4228d8ef26d2035717cd5913"),
     ("prores.nctg", 0x40707038, 0x80, "d10be1f0c78c4600041ef4a0dd57ba3d30a121a8c8feee19d15a799c70b19e0c"),
     ("prores.nctg_ptr", 0xA02993530, 0x8, "e52651d4d70f241476fe5876dfd59de34087e00edf2c314ffd9006cd0e8539a9"),
+    ("prores.row_copy", 0x40D223B4, 0x48, "164837939186dafe24e378759bd14bdfb927929cb5732a9a8702cd9c4ccd6455"),
+    ("prores.rate_table", 0x42B72828, 0x120, "c8d7af68d0eeb3196ecf3a453850442d0522940078923ebd8361189b24a11c61"),
     ("stock.frame_row_state", 0x403C2F78, 0x40, "9e9e9ee093c63160e16d958189d740b4253c113178f9b7bad162a74d350427d9"),
     ("stock.frame_cursor", 0x403C0F8C, 0x40, "993dfffcf06e027cd9d392682631feaae2ec4c92afebcb303327aa826955eaf0"),
     ("stock.frame_mark", 0x403C0FFC, 0x40, "c4b22aa34251121e5d3207a579f626cad1d31bcd9c6594d56e2e5d06a703815c"),

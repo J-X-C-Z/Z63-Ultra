@@ -5,7 +5,8 @@
 #include "fenestra_native_menu.h"
 
 enum { VIDEO_FILE = 0x116, VIDEO_TONE = 0x117, PR_STD = 11821, PR_SLOG = 11824,
-       HV_SLOG = 11826, HV_LOG3 = 11828, PR_HQ = 0x31b9, HV10 = 0x31ba };
+       HV_SLOG = 11826, HV_LOG3 = 11828, PR_HQ = 0x31b9, HV10 = 0x31ba,
+       NRAW_FILE = 0x3184, PRORES_RAW_FILE = 0x3185 };
 typedef struct {
     FxNativePage page;
     FxNativeDescriptor desc;
@@ -85,13 +86,22 @@ static inline void video_build(VideoList *v, const FxNativePage *p, uintptr_t en
         unsigned j = tone ? 9u + i : 4u + i;
         v->rows[j] = rows[tone && i >= 2u ? 8u : donor];
         v->rows[j].word[0] = text + 1u + (tone ? i % 2u : i);
-        v->rows[j].word[4] &= ~UINT32_C(0x221d);
-        if (tone)
-            v->rows[j].word[4] |= UINT32_C(0x40);
+        /* Keep the stock 0x0d right-value slot on the 0x116 file rows; the
+         * 0x117 additions stay label-only for now. */
+        v->rows[j].word[4] = (v->rows[j].word[4] & ~UINT32_C(0x221d)) |
+                             (tone ? UINT32_C(0x40) : UINT32_C(0x0d));
         v->rows[j].word[6] = tone ? ids[i] : PR_STD + i;
         v->events[j] = tone ? (uintptr_t)v->log_events : (uintptr_t)v->actions;
     }
     v->desc.count = 13u;
+}
+
+/* Right-side tone badge for the ProRes 0x116 rows. */
+static inline const char *video_tone_badge(uint32_t tone, int log_valid, uint32_t log) {
+    if (tone != 2u) return "SDR";
+    if (log_valid && log == 1u) return "S-Log3";
+    if (log_valid && log == 2u) return "Log3G10";
+    return "N-Log";
 }
 
 /* All file rows can lead into an added grade. Keep their distinct confirm
@@ -155,8 +165,16 @@ static inline uint32_t video_row_log(unsigned row) {
     return row >= 9u ? 1u + (row - 9u) % 2u : 0u;
 }
 
+/* Stock 0x117 exposes only SDR/N-Log for the two RAW file types. */
+static inline int video_raw(uint32_t parent) {
+    return parent == NRAW_FILE || parent == PRORES_RAW_FILE;
+}
+
 /* The raw families retain their stock entry and event handlers. */
 static inline int video_visible(uint32_t parent, unsigned row, int logs) {
+    if (video_raw(parent))
+        return parent == NRAW_FILE ? (row == 0u || row == 1u)
+                                   : (row == 2u || row == 3u);
     if (video_grade(parent) >= 0)
         return row == 4u || row == 5u || (logs && (row == 9u || row == 10u));
     return parent == HV10 && ((row >= 6u && row <= 8u) || (logs && (row == 11u || row == 12u)));

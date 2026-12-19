@@ -367,6 +367,12 @@ PRO_RES_FLAGS = (
     '--defsym=fx_z63_prores_stock_fourcc=0x40ce5e04',
     '--defsym=fx_z63_prores_stock_nctg=0x40707038',
 )
+PRORES_ROW_ROUTES = (
+    (0x40d223f0, 0xf9000a68, 0, 'fx_z63_prores_row_store_gate'),
+)
+PRORES_ROW_FLAGS = (
+    '--defsym=fx_z63_prores_row_epilog=0x40d223f4',
+)
 
 
 def video_flags(original):
@@ -663,6 +669,15 @@ def prores_routes(original):
     return routes
 
 
+def prores_row_routes(original):
+    routes = []
+    for site, before, link, gate in PRORES_ROW_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
+            raise ValueError(f'Z6III C2.01 ProRes row preimage differs at {site:#x}')
+        routes.append((site, before, link, gate, False))
+    return routes
+
+
 def h265_routes(original):
     routes = []
     for site, target, link, gate in H265_SITES:
@@ -740,6 +755,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     if prores_writer:
         routes.extend(prores_routes(original))
         flags.extend(PRO_RES_FLAGS)
+        routes.extend(prores_row_routes(original))
+        flags.extend(PRORES_ROW_FLAGS)
     routes.insert(0, (site, boot_before, 0, 'z63_port_gate', True))
     route_rows, wrappers = [], []
     for index, (site_address, before, link, target, checked) in enumerate(routes):
@@ -862,6 +879,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/prores_writer.c',
         'src/platform/z63_c201/prores_writer_routes.c',
         'src/platform/z63_c201/prores_writer_routes.S',
+        'src/platform/z63_c201/prores_row_routes.S',
         'src/platform/z63_c201/r3d_ne.c',
         'src/platform/z63_c201/log_display.c',
         'src/platform/z63_c201/log_display_gate.S',

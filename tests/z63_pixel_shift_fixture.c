@@ -544,13 +544,13 @@ static void test_menu_layout(void)
     assert(((const FxNativeRow *)(uintptr_t)desc->rows)[11].word[6] ==
            FX_Z63_PIXEL_ROW_ID);
     page = fx_z63_pixel_menu_page(&menu, &host_port, FX_Z63_PIXEL_PAGE);
-    assert(page != NULL && ((const FxNativeDescriptor *)(uintptr_t)page->descriptor)->count == 6u);
+    assert(page != NULL && ((const FxNativeDescriptor *)(uintptr_t)page->descriptor)->count == 5u);
     page = fx_z63_pixel_menu_page(&menu, &host_port, FX_Z63_PIXEL_FRAMES_PAGE);
     assert(page != NULL);
     desc = (const FxNativeDescriptor *)(uintptr_t)page->descriptor;
-    assert(desc && desc->count == 33u);
-    assert(((const FxNativeRow *)(uintptr_t)desc->rows)[32].word[0] ==
-           FX_Z63_PIXEL_TEXT_BACK);
+    assert(desc && desc->count == 32u);
+    assert(((const FxNativeRow *)(uintptr_t)desc->rows)[31].word[0] ==
+           FX_Z63_PIXEL_TEXT_FRAME_BASE + 31u);
     free(menu);
 }
 

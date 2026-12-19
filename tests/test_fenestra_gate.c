@@ -443,9 +443,8 @@ static void test_catalog(void)
     }
     assert(pixel_shift);
     static const char *const hidden_ids[] = {
-        "battery_guard", "cfgmenu", "compose", "false_color", "gyro_gcsv",
-        "paired_hdr", "photo_presets", "r3d_ne", "raw_quality", "video_color_lut",
-        "wav_shutter", "af_subject_overlay", "pixel_shift_merge"
+        "paired_hdr", "photo_presets", "r3d_ne", "raw_quality",
+        "video_color_lut", "wav_shutter", "pixel_shift_merge", "nraw_opengate"
     };
     for (size_t k = 0u; k < sizeof(hidden_ids) / sizeof(hidden_ids[0]); ++k) {
         int found = 0;
@@ -458,10 +457,11 @@ static void test_catalog(void)
         assert(found);
     }
     static const char *const visible_ids[] = {
+        "battery_guard", "cfgmenu", "compose", "false_color", "gyro_gcsv",
         "h265_quality", "ai_model_switch", "nraw_tier", "prores_ctrl",
         "zh_font", "raw_precapture", "item51.nlog_nr", "item51.log_type",
-        "item51.view_assist", "desqueeze", "debug_bridge", "photo_tools", "item51.custom_lut",
-        "black_level"
+        "item51.view_assist", "desqueeze", "debug_bridge", "af_subject_overlay",
+        "photo_tools", "item51.custom_lut", "black_level"
     };
     for (size_t k = 0u; k < sizeof(visible_ids) / sizeof(visible_ids[0]); ++k) {
         int found = 0;
@@ -473,9 +473,27 @@ static void test_catalog(void)
         }
         assert(found);
     }
-    assert(catalog_mask(0) == UINT32_C(0x0cdec4e0));
-    assert(catalog_mask(1) == UINT32_C(0x33213b1f));
-    assert((catalog[25].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+    static const char *const ready_off_ids[] = {
+        "battery_guard", "cfgmenu", "compose", "false_color", "gyro_gcsv",
+        "af_subject_overlay"
+    };
+    for (size_t k = 0u; k < sizeof(ready_off_ids) / sizeof(ready_off_ids[0]); ++k) {
+        int found = 0;
+        for (size_t i = 0u; i < count; ++i) {
+            if (strcmp(catalog[i].id, ready_off_ids[k]) == 0) {
+                assert((catalog[i].flags & Z63_EXT_FLAG_UI_ROW) != 0u);
+                assert((catalog[i].flags & Z63_EXT_FLAG_HIDDEN) == 0u);
+                assert((catalog[i].flags & Z63_EXT_FLAG_DEFAULT_OFF) != 0u);
+                found = 1;
+            }
+        }
+        assert(found);
+    }
+    assert(catalog_mask(0) == UINT32_C(0x3b7ec4ff));
+    assert(catalog_mask(1) == UINT32_C(0x04813b00));
+    assert(catalog[26].id_code == Z63_FEATURE_NRAW_OPENGATE);
+    assert((catalog[26].flags & Z63_EXT_FLAG_HIDDEN) != 0u);
+    assert((catalog[26].flags & Z63_EXT_FLAG_DEFAULT_OFF) != 0u);
     printf("PASS catalog: stable IDs, hidden shells and confirmed menu entries\n");
 }
 
@@ -495,7 +513,8 @@ static void test_first_boot_and_gate(void)
     assert(h.opened_path[0] == 'A');
     assert(strcmp(h.opened_path, Z63_FENESTRA_FONT_PATH) == 0);
     assert(adapter.gate.count == Z63_FEATURE_CATALOG_COUNT);
-    const uint32_t default_mask = (UINT32_C(1) << (Z63_FEATURE_NRAW_OPENGATE - 1u)) - 1u;
+    const uint32_t ready_off_mask = UINT32_C(0x3c40001f);
+    const uint32_t default_mask = ((UINT32_C(1) << (Z63_FEATURE_CATALOG_COUNT - 1u)) - 1u) & ~ready_off_mask;
     const uint32_t visible_mask = catalog_mask(0) & default_mask;
     assert(adapter.gate.enabled_mask == default_mask);
     assert(adapter.gate.armed_mask == visible_mask);
@@ -643,7 +662,8 @@ static void test_feature_toggle_and_persistence(void)
     struct mock_host h;
     z63_fenestra_host_t host;
     z63_fenestra_adapter_t adapter;
-    const uint32_t all = (UINT32_C(1) << (Z63_FEATURE_NRAW_OPENGATE - 1u)) - 1u;
+    const uint32_t ready_off_mask = UINT32_C(0x3c40001f);
+    const uint32_t all = ((UINT32_C(1) << (Z63_FEATURE_CATALOG_COUNT - 1u)) - 1u) & ~ready_off_mask;
     const uint32_t h265 = UINT32_C(1) << (Z63_FEATURE_H265_QUALITY - 1u);
 
     init_mock(&h, &host);
