@@ -46,6 +46,7 @@ static FxZ63PortState *ensure_state(void) {
     fx_z63_ai_init(&state->ai);
     fx_z63_pixel_shift_init(&state->pixel_shift);
     fx_z63_photo_tools_init(&state->photo);
+    fx_z63_photo_enhance_init(&state->photo_enhance);
     FxZ63PortState *published = (FxZ63PortState *)fx_card_port_state_publish((uintptr_t)state);
     if (published != state) fx_card_boot_release(0, state);
     return published;
@@ -101,6 +102,8 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
             (void)fx_z63_fenestra_gate_boot(state);
             (void)fx_z63_assets_font_boot(state);
 #endif
+            if (fx_z63_photo_enhance_menu_allowed(state))
+                fx_z63_photo_enhance_arm(state);
             fx_z63_menu_install(state);
         }
     }
