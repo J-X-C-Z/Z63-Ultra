@@ -27,12 +27,32 @@ enum {
     FX_Z63_LUT3D_SRC_COUNT = 3u,
 };
 
+/* Input colour space of a cube, decided from its gray axis (not its name):
+ * a Log3G10->Rec709 restore LUT lifts mid grey ~0.333 to ~0.43..0.81 and
+ * flattens below black, while a Rec709-input creative LUT stays near
+ * identity.  Measured on the 64 stock RED cubes: restore |y-x| 0.12..0.24,
+ * creative 0.00..0.11. */
+enum {
+    FX_Z63_LUT3D_IN_UNKNOWN = 0u,
+    FX_Z63_LUT3D_IN_REC709 = 1u,
+    FX_Z63_LUT3D_IN_LOG3G10 = 2u,
+};
+/* Group shown in the 0x7019 list; restore sorts first. */
+enum {
+    FX_Z63_LUT3D_GRP_RESTORE = 0u,
+    FX_Z63_LUT3D_GRP_CREATIVE = 1u,
+};
+#define FX_Z63_LUT3D_LOG3G10_DEVIATION 8192u
+
 #define FX_Z63_LUT3D_ERR_FORMAT (-1)
 #define FX_Z63_LUT3D_ERR_IO (-2)
 #define FX_Z63_LUT3D_ERR_RANGE (-3)
 #define FX_Z63_LUT3D_ERR_LIMIT (-4)
 #define FX_Z63_LUT3D_ERR_INSTALL (-5)
 #define FX_Z63_LUT3D_ERR_SAVE (-6)
+/* No cube matches the Log being shot (e.g. only Log3G10-input restores exist
+ * while the camera shoots N-Log). */
+#define FX_Z63_LUT3D_ERR_INPUT (-7)
 
 enum {
     FX_Z63_LUT3D_STRENGTH_100 = 100u,
