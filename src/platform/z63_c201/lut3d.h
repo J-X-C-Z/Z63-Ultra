@@ -11,10 +11,14 @@
 #define FX_Z63_LUT3D_SLOT_COUNT (FX_Z63_LUT3D_SLOTS + 1u)
 #define FX_Z63_LUT3D_DIR "A:\\FENESTRA\\LUTS"
 #define FX_Z63_LUT3D_PREFIX FX_Z63_LUT3D_DIR "\\"
-#define FX_Z63_LUT3D_RED_REC709_DIR "A:\\FENESTRA\\LUTS\\RED_REC709"
-#define FX_Z63_LUT3D_RED_REC709_PREFIX FX_Z63_LUT3D_RED_REC709_DIR "\\"
-#define FX_Z63_LUT3D_RED_CREATIVE_DIR "A:\\FENESTRA\\LUTS\\RED_CREATIVE"
-#define FX_Z63_LUT3D_RED_CREATIVE_PREFIX FX_Z63_LUT3D_RED_CREATIVE_DIR "\\"
+/* One folder per in-camera Log tone mode (index = FX_Z63_LOG_*); a cube is
+ * only listed and read from the folder of the mode being shot. */
+#define FX_Z63_LUT3D_NLOG_DIR "A:\\FENESTRA\\LUTS\\NLOG"
+#define FX_Z63_LUT3D_NLOG_PREFIX FX_Z63_LUT3D_NLOG_DIR "\\"
+#define FX_Z63_LUT3D_SLOG3_DIR "A:\\FENESTRA\\LUTS\\SLOG3"
+#define FX_Z63_LUT3D_SLOG3_PREFIX FX_Z63_LUT3D_SLOG3_DIR "\\"
+#define FX_Z63_LUT3D_LOG3G10_DIR "A:\\FENESTRA\\LUTS\\LOG3G10"
+#define FX_Z63_LUT3D_LOG3G10_PREFIX FX_Z63_LUT3D_LOG3G10_DIR "\\"
 #define FX_Z63_LUT3D_PATH_MAX 128u
 #define FX_Z63_LUT3D_NAME_MAX 32u
 #define FX_Z63_LUT3D_FILE_NAME_MAX 64u
@@ -22,27 +26,8 @@
 
 enum {
     FX_Z63_LUT3D_SRC_USER = 0u,
-    FX_Z63_LUT3D_SRC_RED_REC709 = 1u,
-    FX_Z63_LUT3D_SRC_RED_CREATIVE = 2u,
-    FX_Z63_LUT3D_SRC_COUNT = 3u,
+    FX_Z63_LUT3D_SRC_COUNT = 1u,
 };
-
-/* Input colour space of a cube, decided from its gray axis (not its name):
- * a Log3G10->Rec709 restore LUT lifts mid grey ~0.333 to ~0.43..0.81 and
- * flattens below black, while a Rec709-input creative LUT stays near
- * identity.  Measured on the 64 stock RED cubes: restore |y-x| 0.12..0.24,
- * creative 0.00..0.11. */
-enum {
-    FX_Z63_LUT3D_IN_UNKNOWN = 0u,
-    FX_Z63_LUT3D_IN_REC709 = 1u,
-    FX_Z63_LUT3D_IN_LOG3G10 = 2u,
-};
-/* Group shown in the 0x7019 list; restore sorts first. */
-enum {
-    FX_Z63_LUT3D_GRP_RESTORE = 0u,
-    FX_Z63_LUT3D_GRP_CREATIVE = 1u,
-};
-#define FX_Z63_LUT3D_LOG3G10_DEVIATION 8192u
 
 #define FX_Z63_LUT3D_ERR_FORMAT (-1)
 #define FX_Z63_LUT3D_ERR_IO (-2)
@@ -50,8 +35,7 @@ enum {
 #define FX_Z63_LUT3D_ERR_LIMIT (-4)
 #define FX_Z63_LUT3D_ERR_INSTALL (-5)
 #define FX_Z63_LUT3D_ERR_SAVE (-6)
-/* No cube matches the Log being shot (e.g. only Log3G10-input restores exist
- * while the camera shoots N-Log). */
+/* The folder of the Log being shot holds no cube. */
 #define FX_Z63_LUT3D_ERR_INPUT (-7)
 
 enum {
