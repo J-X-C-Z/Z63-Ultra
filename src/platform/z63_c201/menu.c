@@ -2642,10 +2642,10 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 fx_z63_photo_tools_image_area(state->owner) == FX_Z63_PHOTO_AREA_43 ? 0u : 1u];
         } else if (id == AREA_239_TEXT) {
             *text = area_239_choice[
-                fx_z63_photo_tools_image_area(state->owner) == FX_Z63_PHOTO_AREA_239 ? 0u : 1u];
+                fx_z63_photo_tools_display_area(state->owner) == FX_Z63_PHOTO_AREA_239 ? 0u : 1u];
         } else if (id == AREA_XPAN_TEXT) {
             *text = area_xpan_choice[
-                fx_z63_photo_tools_image_area(state->owner) == FX_Z63_PHOTO_AREA_6524 ? 0u : 1u];
+                fx_z63_photo_tools_display_area(state->owner) == FX_Z63_PHOTO_AREA_6524 ? 0u : 1u];
         } else if (id == RAW_UNCROP_ROW_TEXT) {
             *text = raw_uncropped_row[li][
                 fx_z63_photo_tools_raw_uncropped(state->owner) ? 1u : 0u];

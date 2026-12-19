@@ -58,6 +58,26 @@ uint32_t fx_z63_photo_select_heif(void *context) {
     return photo_sdr_choice(1);
 }
 
+#if FX_Z63_ROUTE_B_PRODUCTION
+static uint32_t photo_area_choice(uint32_t area) {
+    FxZ63PortState *port = fx_z63_port_state();
+    if (!port) return 0u;
+    if (fx_z63_photo_tools_display_area(port) == area)
+        area = FX_Z63_PHOTO_AREA_FX;
+    return fx_z63_photo_tools_routeb_select(port, area) == FX_OK ? 1u : 0u;
+}
+
+static uint32_t photo_select_239(void *context) {
+    (void)context;
+    return photo_area_choice(FX_Z63_PHOTO_AREA_239);
+}
+
+static uint32_t photo_select_6524(void *context) {
+    (void)context;
+    return photo_area_choice(FX_Z63_PHOTO_AREA_6524);
+}
+#endif
+
 uint32_t fx_z63_photo_area_enter(void *handle) {
     FxNativePage *page = (FxNativePage *)handle;
     if (!page) return 0u;
@@ -134,7 +154,27 @@ FxResult fx_z63_photo_area_layout(
     memcpy(out->events, stock_events, 5u * sizeof(out->events[0]));
     out->descriptor.rows = (uintptr_t)out->rows;
     out->descriptor.events = (uintptr_t)out->events;
+#if FX_Z63_ROUTE_B_PRODUCTION
+    out->rows[5] = stock_rows[4];
+    out->rows[5].word[0] = text_239;
+    out->rows[5].word[2] = 0xffffu;
+    out->rows[5].word[6] = FX_Z63_PHOTO_AREA_239_ROW_ID;
+    out->rows[6] = stock_rows[4];
+    out->rows[6].word[0] = text_xpan;
+    out->rows[6].word[2] = 0xffffu;
+    out->rows[6].word[6] = FX_Z63_PHOTO_AREA_6524_ROW_ID;
+    {
+        const FxNativeEvent *donor =
+            (const FxNativeEvent *)(uintptr_t)stock_events[4];
+        clone_handlers(out->handlers[0], donor, (uintptr_t)photo_select_239);
+        clone_handlers(out->handlers[1], donor, (uintptr_t)photo_select_6524);
+    }
+    out->events[5] = (uintptr_t)out->handlers[0];
+    out->events[6] = (uintptr_t)out->handlers[1];
+    out->descriptor.count = 7u;
+#else
     out->descriptor.count = 5u;
+#endif
     out->page.descriptor = (uintptr_t)&out->descriptor;
     out->page.callbacks = (uintptr_t)stock_callbacks;
     return FX_OK;

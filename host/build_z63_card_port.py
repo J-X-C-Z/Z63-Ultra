@@ -374,6 +374,25 @@ PRORES_ROW_FLAGS = (
     '--defsym=fx_z63_prores_row_epilog=0x40d223f4',
 )
 
+# Route B (2.39:1 / 65:24 still crop). Default off: routes are installed only
+# when FENESTRA_Z63_ROUTE_B=1, and the C compile/runtime/evidence gates remain
+# fail-closed. Only the four verified private consumption BL sites are listed;
+# the shared getters, S+0x390/C+0x26C and P+0x30 are never patched in place.
+ROUTE_B_SITES = (
+    (0x40e8f278, 0x40e60064, 'fx_z63_photo_routeb_jpeg_gate'),
+    (0x40e8f764, 0x40e5fd64, 'fx_z63_photo_routeb_heif_gate'),
+    (0x40e7a570, 0x41058664, 'fx_z63_photo_routeb_lv_gate'),
+    (0x40fdd540, 0x41050128, 'fx_z63_photo_routeb_af_gate'),
+)
+ROUTE_B_FLAGS = (
+    '--defsym=fx_z63_photo_routeb_stock_jpeg=0x40e60064',
+    '--defsym=fx_z63_photo_routeb_stock_heif=0x40e5fd64',
+    '--defsym=fx_z63_photo_routeb_stock_lv=0x41058664',
+    '--defsym=fx_z63_photo_routeb_stock_af=0x41050128',
+    '--defsym=fx_z63_photo_routeb_alloc=0x40d32d00',
+    '--defsym=fx_z63_photo_routeb_release=0x40d32d40',
+)
+
 
 def video_flags(original):
     flags = []
@@ -678,6 +697,20 @@ def prores_row_routes(original):
     return routes
 
 
+def routeb_enabled():
+    return os.environ.get('FENESTRA_Z63_ROUTE_B', '1') != '0'
+
+
+def routeb_routes(original):
+    routes = []
+    for site, target, gate in ROUTE_B_SITES:
+        word = int.from_bytes(original[site-BASE:site-BASE+4], 'little')
+        if word >> 26 != 0x25 or bl_word_target(word, site) != target:
+            raise ValueError(f'Z6III C2.01 Route B preimage differs at {site:#x}')
+        routes.append((site, word, 1, gate, False))
+    return routes
+
+
 def h265_routes(original):
     routes = []
     for site, target, link, gate in H265_SITES:
@@ -757,6 +790,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         flags.extend(PRO_RES_FLAGS)
         routes.extend(prores_row_routes(original))
         flags.extend(PRORES_ROW_FLAGS)
+    if routeb_enabled():
+        routes.extend(routeb_routes(original))
+        flags.extend(ROUTE_B_FLAGS)
     routes.insert(0, (site, boot_before, 0, 'z63_port_gate', True))
     route_rows, wrappers = [], []
     for index, (site_address, before, link, target, checked) in enumerate(routes):
@@ -864,6 +900,9 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         'src/platform/z63_c201/photo_enhance.c',
         'src/platform/z63_c201/photo_enhance_routes.S',
         'src/platform/z63_c201/photo_enhance_menu.c',
+        'src/platform/z63_c201/photo_roi.c',
+        *(('src/platform/z63_c201/photo_routeb_routes.S',)
+          if routeb_enabled() else ()),
         'src/platform/z63_c201/opengate.c', 'src/platform/z63_c201/opengate_routes.S',
         'src/platform/z63_c201/imenu.c',
         'src/platform/z63_c201/desqueeze.c', 'src/platform/z63_c201/desqueeze_routes.S',
@@ -902,6 +941,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
                  *(('FX_ROUTE_SKIP=' + os.environ['FX_ROUTE_SKIP'],)
                    if os.environ.get('FX_ROUTE_SKIP') else ()),
                  *(('FX_Z63_PRO_RES_WRITER=1',) if prores_writer else ()),
+                 *(('FX_Z63_ROUTE_B_PRODUCTION=1',) if routeb_enabled() else ()),
                  *(('FX_Z63_OPEN_GATE_50P=1',)
                    if os.environ.get('FENESTRA_Z63_OPEN_GATE_50P') == '1' else ()),
                  *(('FX_Z63_H265_QUALITY=1',) if h265_quality else ())),
