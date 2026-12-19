@@ -31,6 +31,7 @@ enum {
     VIDEO_PAGE = 0x10Au,
     MONITOR_PAGE = 0x193u,
     FENESTRA_PAGE = 0x7000u,
+    THANKS_PAGE = 0x701cu,
     H265_OPTION_PAGE = 0x7004u,
     NRAW_OPTION_PAGE = 0x7005u,
     DESQ_OPTION_PAGE = 0x7006u,
@@ -57,6 +58,8 @@ enum {
     FENESTRA_TEXT = 3285u,
     MASTER_SWITCH_TEXT,
     MASTER_STATUS_TEXT,
+    ONE_CLICK_TEXT,
+    THANKS_TEXT,
     RESTORE_FACTORY_TEXT,
     BACK_TEXT,
     H265_ROW_TEXT,
@@ -696,6 +699,20 @@ static uint32_t toggle_master(void *context) {
     int current = atomic_load_explicit(&state->owner->fenestra_master_on, memory_order_acquire) != 0u;
     return fx_z63_fenestra_gate_set_master(state->owner, current ? 0 : 1) == Z63_GATE_OK
         ? 1u : 0u;
+}
+
+static uint32_t one_click_all(void *context) {
+    (void)context;
+    FxZ63Menu *state = menu_state();
+    if (!state || !state->owner) return 0u;
+    const z63_extension_gate_t *gate = &state->owner->fenestra_adapter.gate;
+    for (uint32_t i = 0u; i < gate->count && i < Z63_GATE_MAX_FEATURES; ++i) {
+        const z63_extension_entry_t *entry = &gate->entries[i];
+        if (entry->registered && entry->desc.id_code != Z63_FEATURE_NRAW_OPENGATE &&
+            (entry->desc.flags & Z63_EXT_FLAG_HIDDEN) == 0u)
+            (void)fx_z63_fenestra_gate_set_feature(state->owner, entry->desc.id_code, 1);
+    }
+    return 1u;
 }
 
 static uint32_t restore_factory(void *context) {
@@ -1506,15 +1523,17 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
     /* Fenestra page owns the master switch, status, category entries, restore, and Back. */
     const FxNativeEntry main_entries[] = {
         {MASTER_SWITCH_TEXT, 0x7ff1u, 0u, 0u, (uintptr_t)toggle_master, FENESTRA_PAGE},
-        {MASTER_STATUS_TEXT, 0x7ff2u, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
         {THERMAL_SWITCH_TEXT, 0x7ff9u, 0u, 0u, (uintptr_t)cycle_thermal_policy, FENESTRA_PAGE},
-        {CAT_PHOTO_TEXT, 0x7ff3u, 0u, 0u, (uintptr_t)handled, PHOTO_CATEGORY_PAGE},
-        {CAT_VIDEO_TEXT, 0x7ff4u, 0u, 0u, (uintptr_t)handled, VIDEO_CATEGORY_PAGE},
-        {CAT_FOCUS_TEXT, 0x7ff5u, 0u, 0u, (uintptr_t)handled, FOCUS_CATEGORY_PAGE},
-        {CAT_SYSTEM_TEXT, 0x7ff6u, 0u, 0u, (uintptr_t)handled, SYSTEM_CATEGORY_PAGE},
+        {ONE_CLICK_TEXT, 0x7ffau, 0u, 0u, (uintptr_t)one_click_all, FENESTRA_PAGE},
+        {CAT_PHOTO_TEXT, 0x7ff3u, 1u, 0u, (uintptr_t)handled, PHOTO_CATEGORY_PAGE},
+        {CAT_VIDEO_TEXT, 0x7ff4u, 1u, 0u, (uintptr_t)handled, VIDEO_CATEGORY_PAGE},
+        {CAT_FOCUS_TEXT, 0x7ff5u, 1u, 0u, (uintptr_t)handled, FOCUS_CATEGORY_PAGE},
+        {CAT_SYSTEM_TEXT, 0x7ff6u, 1u, 0u, (uintptr_t)handled, SYSTEM_CATEGORY_PAGE},
+        {MASTER_STATUS_TEXT, 0x7ff2u, 0u, 0u, (uintptr_t)handled, FENESTRA_PAGE},
+        {THANKS_TEXT, 0x7ffbu, 1u, 0u, (uintptr_t)handled, THANKS_PAGE},
         {RESTORE_FACTORY_TEXT, 0x7ff7u, 0u, 0u, (uintptr_t)restore_factory, FENESTRA_PAGE},
     };
-    const uint32_t main_help[8] = {
+    const uint32_t main_help[10] = {
         MAIN_HELP_TEXT_BASE, MAIN_HELP_TEXT_BASE + 1u,
         MAIN_HELP_TEXT_BASE + 2u, MAIN_HELP_TEXT_BASE + 3u,
         MAIN_HELP_TEXT_BASE + 4u, MAIN_HELP_TEXT_BASE + 5u,
@@ -1527,7 +1546,7 @@ void fx_z63_menu_install(FxZ63PortState *owner) {
         fx_card_boot_release(0, state);
         return;
     }
-    for (uint32_t i = 0u; i < 8u; ++i)
+    for (uint32_t i = 0u; i < 10u; ++i)
         state->menu.rows[i].word[1] = main_help[i];
     if (!build_category_menu(state, &state->photo_menu, PHOTO_CATEGORY_PAGE,
                              CAT_PHOTO_TITLE_TEXT, Z63_CATEGORY_PHOTO, callbacks) ||
@@ -2077,7 +2096,7 @@ static const uint16_t *ext_feature_label(uint32_t id_code, uint32_t li) {
         [Z63_FEATURE_R3D_NE]          = {u"R3D NE 录制",  u"R3D NE 錄製"},
         [Z63_FEATURE_RAW_QUALITY]     = {u"RAW 画质",     u"RAW 畫質"},
         [Z63_FEATURE_VIDEO_COLOR_LUT] = {u"Log/View Assist", u"Log/View Assist"},
-        [Z63_FEATURE_ZH_FONT]         = {u"MiSans 中文字体", u"MiSans 中文字體"},
+        [Z63_FEATURE_ZH_FONT]         = {u"中文字体", u"中文字体"},
         [Z63_FEATURE_RAW_PRECAPTURE]  = {u"高速连拍 RAW",   u"高速預拍 RAW"},
         [Z63_FEATURE_WAV_SHUTTER]     = {u"自定义快门声",   u"自定快門聲"},
         [Z63_FEATURE_NLOG_NR]         = {u"N-Log 高 ISO 降噪", u"N-Log 高 ISO 降噪"},
@@ -2119,8 +2138,8 @@ static const uint16_t *ext_feature_help(uint32_t id_code, uint32_t li) {
                                          u"N-RAW錄製檔位越高碼流越大"},
         [Z63_FEATURE_PRO_RES_CTRL]    = {u"ProRes 422录制可选HQ/422/LT/Proxy",
                                          u"ProRes 422錄製可選HQ/422/LT/Proxy"},
-        [Z63_FEATURE_ZH_FONT]         = {u"菜单用MiSans显示，关闭恢复原厂",
-                                         u"選單用MiSans顯示，關閉恢復原廠"},
+        [Z63_FEATURE_ZH_FONT]         = {u"菜单用中文字体显示，关闭恢复原厂",
+                                         u"選單用中文字体显示，关闭恢复原厂"},
         [Z63_FEATURE_RAW_PRECAPTURE]  = {u"C15/C30连拍可选RAW和RAW+JPEG",
                                          u"C15/C30預拍可選RAW和RAW+JPEG"},
         [Z63_FEATURE_WAV_SHUTTER]     = {u"卡内WAV1-4做快门声，音量可选",
@@ -2161,7 +2180,7 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
     static const uint16_t status_warn_prefix[2][14] = {u"状态: 部分失败 ", u"狀態: 部分異常 "};
     static const uint16_t status_store_error[2][12] = {u"状态: 保存失败", u"狀態: 儲存失敗"};
     static const uint16_t status_slash[] = u"/";
-    static const uint16_t status_misans[] = u" · MiSans";
+    static const uint16_t status_misans[] = u"";
     static const uint16_t status_stock_font[2][10] = {u" / 默认字体", u" / 預設字體"};
     static const uint16_t status_off[2][2][24] = {
         {u"状态: 已关闭 (默认模式)", u"状态: 已关闭 (回滚失败)"},
@@ -2720,6 +2739,12 @@ void fx_z63_menu_text(int32_t language, int32_t id, const uint16_t **text, uint3
                 }
                 break;
             }
+            case ONE_CLICK_TEXT:
+                *text = language == 9 ? u"一鍵全開" : u"一键全开";
+                break;
+            case THANKS_TEXT:
+                *text = language == 9 ? u"鳴謝" : u"鸣谢";
+                break;
             case RESTORE_FACTORY_TEXT:
                 *text = restore_txt[li];
                 break;
