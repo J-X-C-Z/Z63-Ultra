@@ -823,6 +823,76 @@ int main(void) {
     FxNativeMenu *video_cat_menu = (FxNativeMenu *)video_cat_page;
     uint32_t h265_row = category_row(video_cat_menu, u"H.265 码率");
     assert(h265_row != 0xffffffffu);
+
+    /* Video interlock: visible ProRes/Log toggles, hidden R3D NE and LUT,
+     * and SDK bindings that follow the same gate. */
+    {
+        uint32_t prores_row = category_row(video_cat_menu, u"ProRes 质量");
+        uint32_t log_row = category_row(video_cat_menu, u"Log 类型");
+        assert(prores_row != 0xffffffffu && log_row != 0xffffffffu);
+        assert(category_row(video_cat_menu, u"View Assist") != 0xffffffffu);
+        assert(category_row(video_cat_menu, u"R3D NE 录制") == 0xffffffffu);
+        assert(category_row(video_cat_menu, u"Log/View Assist") == 0xffffffffu);
+        assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_R3D_NE, 1) ==
+               Z63_GATE_ERR_GATED);
+        assert(fx_z63_fenestra_gate_set_feature(&state1, Z63_FEATURE_VIDEO_COLOR_LUT, 1) ==
+               Z63_GATE_ERR_GATED);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "r3d_ne") == 0);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "video_color_lut") == 0);
+        assert(z63_fenestra_adapter_feature_enabled(&state1.fenestra_adapter,
+                                                    Z63_FEATURE_R3D_NE) == 0);
+        assert(z63_fenestra_adapter_feature_enabled(&state1.fenestra_adapter,
+                                                    Z63_FEATURE_VIDEO_COLOR_LUT) == 0);
+
+        fx_z63_menu_text(1, (int32_t)video_cat_menu->rows[prores_row].word[0],
+                         &txt, &txt_bytes);
+        assert(u16_eq(txt, u"ProRes 质量: 开启"));
+        uint32_t restores = g_prores_restore_calls;
+        assert(row_select_cb(video_cat_menu, prores_row)(0) == 1u);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "prores_ctrl") == 0);
+        assert(g_prores_restore_calls > restores);
+        fx_z63_menu_text(1, (int32_t)video_cat_menu->rows[prores_row].word[0],
+                         &txt, &txt_bytes);
+        assert(u16_eq(txt, u"ProRes 质量: 关闭"));
+        assert(row_select_cb(video_cat_menu, prores_row)(0) == 1u);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "prores_ctrl") == 1);
+
+        uint32_t item_value = 0u;
+        assert(fx_z63_item51_log_type(&state1, &item_value) == 1 &&
+               item_value == FX_Z63_LOG_LOG3G10);
+        assert(row_select_cb(video_cat_menu, log_row)(0) == 1u);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "item51.log_type") == 0);
+        assert(fx_z63_item51_log_type(&state1, &item_value) == 0);
+        assert(row_select_cb(video_cat_menu, log_row)(0) == 1u);
+        assert(fx_z63_fenestra_feature_allowed(&state1, "item51.log_type") == 1);
+        assert(fx_z63_item51_log_type(&state1, &item_value) == 0);
+
+        const FxPlatform *platform = fx_z63_sdk_platform();
+        const FxNamedBinding *r3d = find_binding(platform, "camera.video.r3d_ne");
+        const FxNamedBinding *color = find_binding(platform, "camera.video.color");
+        const FxNamedBinding *desq = find_binding(platform, "camera.video.desqueeze");
+        const FxNamedBinding *prores = find_binding(platform, "camera.video.codec_prores");
+        const FxNamedBinding *session = find_binding(platform, "camera.video.record_session");
+        FxPlatformOwner owner = {0};
+        uint64_t cookie = 0u;
+        assert(r3d && color && desq && prores && session);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     r3d, &owner, 1u, &cookie, 0, 0) == FX_CAPABILITY);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     color, &owner, 1u, &cookie, 0, 0) == FX_CAPABILITY);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     desq, &owner, 1u, &cookie, 0, 0) == FX_OK);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     prores, &owner, 1u, &cookie, 0, 0) == FX_OK);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     session, &owner, 1u, &cookie, 0, 0) == FX_OK);
+        assert(row_select_cb(video_cat_menu, prores_row)(0) == 1u);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     prores, &owner, 2u, &cookie, 0, 0) == FX_CAPABILITY);
+        assert(platform->io.resource(platform->io.context, FX_RESOURCE_ATTACH,
+                                     session, &owner, 2u, &cookie, 0, 0) == FX_CAPABILITY);
+        assert(row_select_cb(video_cat_menu, prores_row)(0) == 1u);
+    }
     assert(row_select_cb(video_cat_menu, h265_row)(0) == 1u);
     assert(fx_z63_fenestra_feature_allowed(&state1, "h265_quality") == 0);
     assert(fx_z63_item51_select_h265(&state1, Z63_H265_TIER_60) == 0);
