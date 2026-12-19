@@ -19,10 +19,10 @@ HIF_EM = 2048
 ROW_STEP_PX = 58
 MAX_LABEL_PX = 1024 - 2 * 24 - 64
 PRO_RES_LABELS = (
-    "ProRes 422 HQ 10-bit (MOV)",
-    "ProRes 422 10-bit (MOV)",
-    "ProRes 422 LT 10-bit (MOV)",
-    "ProRes 422 Proxy 10-bit (MOV)",
+    "ProRes 422 HQ 10位 (MOV)",
+    "ProRes 422 10位 (MOV)",
+    "ProRes 422 LT 10位 (MOV)",
+    "ProRes 422 Proxy 10位 (MOV)",
 )
 
 
