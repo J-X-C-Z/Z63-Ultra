@@ -19,6 +19,8 @@ IMAGE_SHA256 = "236bbd874e0942fd91fb54a99af456f4ebcc0fd966af930753c43efd1839fe87
 
 # (name, virtual address, byte length, SHA-256 of the unmodified image bytes)
 WINDOWS = (
+    ("pc.star", 0x40EC2928, 0x5EC, "46fc03ae2bdfebb331823d9b080f2bbca54663eede1a812ad7caaa80129caf2d"),
+    ("pc.tier", 0x40EC0DF4, 0x5F8, "de5c2f84304be8375fbc2bdf81037c9f6ec4371c62565dfb1077995858ffc8cf"),
     ("pc.setting_get", 0x403FFCD0, 0x40, "56d728f66fe71ee4ea36f8c7e869e087190bcdd483eea377780c2b0370b08a8e"),
     ("pc.hsfc_predicate", 0x403BDD94, 0x50, "babd0f356b2eac9caf6f93094615c658b846c178c1d30b35abdba7bde7783397"),
     ("pc.quality_view", 0x40500E7C, 0xB0, "a859e304b9756b5dea926f1577bf9dee25859a0d64b4687f51deeebb2b6b0911"),
@@ -64,6 +66,8 @@ SITES = (
 # Function-entry replacement: the gate replays this first instruction when the
 # Port is inactive, so the hash and exact word are pinned separately.
 ENTRY_SITES = (
+    ("pc.star", 0x40EC2ED4, 0x51000F89, 0x40EC2ED8),
+    ("pc.tier", 0x40EC13AC, 0x51000FAA, 0x40EC13B0),
     ("pc.hsfc_entry", 0x403BDD94, 0xF81E0FFE, 0x403BDD98),
 )
 

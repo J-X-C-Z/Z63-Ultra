@@ -165,6 +165,11 @@ PC_FLAGS = (
     '--defsym=fx_z63_pc_stock_now=0x40c7a5f0',
     '--defsym=fx_z63_pc_stock_fill=0x40e91e44',
 )
+PC_ENTRY_GATES = {
+    'pc.hsfc_entry': ('pc_hsfc', 'fx_z63_pc_hsfc'),
+    'pc.star': ('pc_star', 'fx_z63_pc_star_gate'),
+    'pc.tier': ('pc_tier', 'fx_z63_pc_tier_gate'),
+}
 
 DESQ_TARGETS = {
     'desq.window.view': 'fx_z63_desq_window',
@@ -494,16 +499,20 @@ def raw_precapture_routes(original):
         if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != before:
             raise ValueError(f'Z6III C2.01 RAW pre-capture preimage differs at {site:#x}')
         routes.append((site, before, 1 if link else 0, PC_TARGETS[name], False))
-    name, site, first, resume = PC_ENTRY_SITES[0]
-    if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != first:
-        raise ValueError(f'Z6III C2.01 RAW pre-capture entry differs at {site:#x}')
-    code = [
-        *gate('pc_hsfc', 'fx_z63_pc_hsfc', 'fx_z63_pc_hsfc_original'),
-        '.global fx_z63_pc_hsfc_original', 'fx_z63_pc_hsfc_original:',
-        f'.inst {first:#x}', 'b fx_z63_pc_hsfc_resume',
-        *abs_stub('fx_z63_pc_hsfc_resume', resume),
-    ]
-    routes.append((site, first, 0, 'z63_pc_hsfc_gate', True))
+    code = []
+    for name, site, first, resume in PC_ENTRY_SITES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], 'little') != first:
+            raise ValueError(f'Z6III C2.01 RAW pre-capture entry differs at {site:#x}')
+        gate_name, target = PC_ENTRY_GATES[name]
+        original_name = f'fx_z63_{gate_name}_original'
+        resume_name = f'fx_z63_{gate_name}_resume'
+        code.extend((
+            *gate(gate_name, target, original_name),
+            f'.global {original_name}', f'{original_name}:',
+            f'.inst {first:#x}', f'b {resume_name}',
+            *abs_stub(resume_name, resume),
+        ))
+        routes.append((site, first, 0, f'z63_{gate_name}_gate', True))
     return code, routes
 
 
