@@ -1413,6 +1413,9 @@ static int install_lut_menus(FxZ63Menu *state,
 void fx_z63_menu_install(FxZ63PortState *owner) {
     if (!owner || atomic_load_explicit(&owner->menu, memory_order_acquire))
         return;
+    /* The stock UI is the complete safe path while the master gate is off. */
+    if (!atomic_load_explicit(&owner->fenestra_master_on, memory_order_acquire))
+        return;
     FxNativePage *page = setup();
     uintptr_t stock_addr = stock_descriptor_addr();
     if ((page->identity >> 16) != SETUP_PAGE ||
