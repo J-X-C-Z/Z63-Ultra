@@ -7,8 +7,12 @@
 struct FxZ63PortState;
 
 #define FX_Z63_LUT3D_CFG_PATH "A:\\FENESTRA\\LUT.CFG"
-#define FX_Z63_LUT3D_CFG_BYTES 152u
+/* FXLUT3 widened the per-Log name from 31 to 63 bytes so long RED cube names
+ * (e.g. RED_FilmBias_to_Rec709_BT1886.cube) persist across reboot. */
+#define FX_Z63_LUT3D_CFG_NAME_MAX 64u
+#define FX_Z63_LUT3D_CFG_BYTES 248u
 #define FX_Z63_LUT3D_CFG_V1_BYTES 88u
+#define FX_Z63_LUT3D_CFG_V2_BYTES 152u
 
 int fx_z63_item51_apply_log_type(struct FxZ63PortState *port, uint32_t type);
 int fx_z63_item51_log_restore(struct FxZ63PortState *port);

@@ -253,8 +253,8 @@ ITEM51_RUNTIME_FLAGS = (
     '--defsym=fx_z63_nlog_nr_stock_r115=0x403ffcd0',
     '--defsym=fx_z63_nlog_nr_stock_level=0x40f0c1d8',
     '--defsym=fx_z63_nlog_nr_stock_frame=0x40f1d988',
-    '--defsym=fx_z63_view_assist_matrix_resume=0x402d8ed0',
-    '--defsym=fx_z63_view_assist_curve_resume=0x402d9060',
+    '--defsym=fx_z63_view_assist_matrix_resume=0x402d8ee8',
+    '--defsym=fx_z63_view_assist_curve_resume=0x402d907c',
 )
 BL_TARGETS = {
     'bl.gain': ('fx_z63_blacklevel_gain', False),
