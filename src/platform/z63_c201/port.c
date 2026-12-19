@@ -20,6 +20,11 @@
 #include "fenestra_native_ui_dispatch.h"
 #include "fenestra_platform_native.h"
 
+__attribute__((weak)) void fx_z63_photo_enhance_init(FxZ63PhotoEnhance *photo) { (void)photo; }
+__attribute__((weak)) int fx_z63_photo_enhance_menu_allowed(const FxZ63PortState *port) { (void)port; return 0; }
+__attribute__((weak)) void fx_z63_photo_enhance_arm(FxZ63PortState *port) { (void)port; }
+__attribute__((weak)) void fx_z63_photo_enhance_reset(FxZ63PortState *port) { (void)port; }
+
 extern int fx_card_port_boot_aborted(void);
 extern int fx_card_port_card_mounted(void);
 extern void fx_card_port_notify_shutdown(void);
