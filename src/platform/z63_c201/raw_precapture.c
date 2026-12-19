@@ -173,12 +173,14 @@ static int pc_control_on(FxZ63PortState *port) {
 }
 
 static int pc_he_release(uint32_t release, uint32_t compression) {
-    return (release == FX_Z63_PC_C15 || release == FX_Z63_PC_C30) &&
+    return (release == FX_Z63_PC_C15 || release == FX_Z63_PC_C30 ||
+            release == 5u || release == 4u) &&
         (compression == FX_Z63_PC_COMP_HE_STAR || compression == FX_Z63_PC_COMP_HE);
 }
 
 int fx_z63_pc_combo_enabled(uint32_t release, const volatile uint32_t *shadow) {
-    return shadow && (release == FX_Z63_PC_C15 || release == FX_Z63_PC_C30) &&
+    return shadow && (release == FX_Z63_PC_C15 || release == FX_Z63_PC_C30 ||
+                      release == 5u || release == 4u) &&
         pc_control_on(fx_z63_port_state()) &&
         shadow[0x0cu / 4u] == FX_Z63_PC_TYPE_RAWJPEG &&
         pc_he_release(release, shadow[0xdcu / 4u]) &&
