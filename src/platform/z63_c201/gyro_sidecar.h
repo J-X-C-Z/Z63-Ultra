@@ -36,6 +36,7 @@ typedef struct {
     _Atomic uint32_t tick_hz;        /* cntfrq_el0 at the first sample */
     _Atomic uint64_t start_ticks;    /* tick the stock movie state entered live */
     _Atomic uint32_t path_seq;       /* seqlock: odd = path publish in progress */
+    _Atomic uint32_t route_installed;
     char path[FX_Z63_GYRO_PATH_MAX]; /* "<dir><stem>.gcsv", published by the open gate */
     FxZ63GyroRing ring;
     int32_t fd;
@@ -55,6 +56,7 @@ void fx_z63_gyro_init(struct FxZ63PortState *port);
 void fx_z63_gyro_finish(struct FxZ63PortState *port);
 /* Feature arm/rollback: on = capture armed; off closes any open sidecar. */
 void fx_z63_gyro_set_enabled(struct FxZ63PortState *port, int on);
+int fx_z63_gyro_route_set(struct FxZ63PortState *port, int on);
 /* camera.motion.gyro STATUS reply: clips_done, rows, recording, last_error. */
 void fx_z63_gyro_status(struct FxZ63PortState *port, uint32_t out[4]);
 

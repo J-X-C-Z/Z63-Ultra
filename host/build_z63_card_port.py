@@ -202,6 +202,11 @@ PHOTO_LOG_FLAGS = (
 
 # Card-slot task op-8 arm: the one BL 0x402E6474 every recorded byte goes
 # through. The gate only counts when the Fenestra master switch is On.
+# e-VR msg10 gyro hook. Keep the route gated until the Port is admitted.
+GYRO_ROUTES = (
+    (0x41025464, 0x14000009, 0, "fx_z63_gyro_evr_gate"),
+)
+
 MOVIE_TRACE_ROUTES = (
     (0x402e2704, 0x94000f5c, 1, 'fx_z63_movie_write_trace_gate'),
     # exFAT open/create thunks: track only .MOV/.NEV handles opened while recording.
@@ -630,6 +635,29 @@ def photo_log_routes(original):
     return routes
 
 
+def gyro_routes(original):
+    code, routes = [], []
+    for site, before, _link, gate_name in GYRO_ROUTES:
+        if int.from_bytes(original[site-BASE:site-BASE+4], "little") != before:
+            raise ValueError(f"Z6III C2.01 e-VR msg10 preimage differs at {site:#x}")
+        code.extend((
+            ".p2align 2", f".global {gate_name}", f".type {gate_name},%function",
+            f"{gate_name}:",
+            "adrp x16,fx_card_port_phase",
+            "add x16,x16,:lo12:fx_card_port_phase",
+            "ldar w17,[x16]",
+            "cbz w17,1f",
+            "mov x0,x19",
+            "bl fx_z63_gyro_evr_hook",
+            "br x0",
+            "1:",
+            ".inst 0x14000009",
+            f".size {gate_name},.-{gate_name}",
+        ))
+        # Installed after APP_READY by gyro_sidecar, never during boot.
+    return code, routes
+
+
 def movie_trace_routes(original):
     routes = []
     for site, before, link, gate in MOVIE_TRACE_ROUTES:
@@ -829,7 +857,8 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
     flags.extend(LOG_DISPLAY_FLAGS)
     routes.extend(movie_trace_routes(original))
     flags.extend(MOVIE_TRACE_FLAGS)
-    # Leave e-VR msg10 stock until a post-admission installer exists.
+    gyro_code, gyro_route_words = gyro_routes(original)
+    routes.extend(gyro_route_words)
     routes.extend(nraw_routes(original))
     flags.extend(NRAW_FLAGS)
     routes.extend(photo_enhance_routes(original))
@@ -940,7 +969,7 @@ def build(firmware, core_dir, destination, *, prores_writer=None, h265_quality=N
         '.section .text.z63_port_gate,"ax",%progbits',
         *gate('port', dispatch, 'fx_z63_bootstrap_dispatch'),
         *stub_code, *menu_code, *ptp_code, *nvm_code, *photo_code, *sdr_code,
-        *pc_code, *wrappers,
+        *pc_code, *gyro_code, *wrappers,
         '.section .data.rel.ro.card_port_routes,"aw",%progbits', '.p2align 3',
         '.global fx_card_port_routes', 'fx_card_port_routes:',
         *route_rows, '',

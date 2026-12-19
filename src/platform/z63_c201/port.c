@@ -2,6 +2,7 @@
 #include "../../card_boot_native.h"
 #include "card_boot_profile.h"
 #include "port.h"
+#include "z63_feature_catalog.h"
 #include "fenestra_gate.h"
 #include "ptp.h"
 #include "debug_bridge.h"
@@ -124,6 +125,8 @@ uint64_t fx_z63_card_port_dispatch(void *message, uint32_t synchronous) {
             (void)fx_z63_fenestra_gate_boot(state);
             (void)fx_z63_assets_font_boot(state);
 #endif
+            if (fx_z63_fenestra_gate_feature_enabled(state, Z63_FEATURE_GYRO_GCSV))
+                (void)fx_z63_gyro_route_set(state, 1);
             fx_z63_timing_end(FX_T_APP_GATE);
             if (fx_z63_photo_enhance_menu_allowed(state))
                 fx_z63_photo_enhance_arm(state);

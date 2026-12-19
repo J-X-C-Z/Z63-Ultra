@@ -70,6 +70,26 @@ static uint64_t tick_rate(void)
 #endif
 }
 
+#define FX_Z63_GYRO_ROUTE_SITE ((uintptr_t)0x41025464u)
+#define FX_Z63_GYRO_ROUTE_STOCK UINT32_C(0x14000009)
+extern uint64_t fx_z63_gyro_evr_gate(uint64_t);
+
+int fx_z63_gyro_route_set(FxZ63PortState *port, int on)
+{
+    if (!port) return -1;
+    uint32_t installed = atomic_load_explicit(&port->gyro.route_installed, memory_order_acquire);
+    if (!!installed == !!on) return 0;
+    uint32_t word = FX_Z63_GYRO_ROUTE_STOCK;
+    if (on) {
+        intptr_t delta = (intptr_t)(uintptr_t)&fx_z63_gyro_evr_gate - (intptr_t)FX_Z63_GYRO_ROUTE_SITE;
+        if ((delta & 3) || delta < -((intptr_t)1 << 27) || delta >= ((intptr_t)1 << 27)) return -1;
+        word = UINT32_C(0x14000000) | ((uint32_t)(delta / 4) & UINT32_C(0x03ffffff));
+    }
+    if (fx_card_boot_code_write(FX_Z63_GYRO_ROUTE_SITE, &word, 4u) != FX_OK) return -1;
+    atomic_store_explicit(&port->gyro.route_installed, on ? 1u : 0u, memory_order_release);
+    return 0;
+}
+
 /* Timeline origin: the first live sample of the clip. CAS so the e-VR task
  * and the settings worker agree on one value; UINT64_MAX = not set yet. */
 static uint64_t clip_origin(FxZ63GyroSidecar *gyro, uint64_t now)
@@ -434,6 +454,7 @@ void fx_z63_gyro_finish(FxZ63PortState *port)
     if (!port)
         return;
     FxZ63GyroSidecar *gyro = &port->gyro;
+    (void)fx_z63_gyro_route_set(port, 0);
     atomic_store_explicit(&gyro->enabled, 0u, memory_order_release);
     if (atomic_load_explicit(&gyro->recording, memory_order_acquire))
         (void)close_clip(gyro);
