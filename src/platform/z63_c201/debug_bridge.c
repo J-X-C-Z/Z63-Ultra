@@ -93,6 +93,21 @@ static void disable_locked(FxZ63PortState *state, const char *reason) {
     fx_z63_debug_log(&state->debug, FX_Z63_LOG_INFO, now_ms(), reason);
 }
 
+/* Shared by BIND_ENABLE and the menu arm path; caller holds debug_lock. */
+static int enable_locked(FxZ63PortState *state) {
+    if (!state->debug.enabled) {
+        fx_ptp_enable(&state->ptp, 1);
+        state->debug.enabled =
+            atomic_load_explicit(&state->ptp.enabled, memory_order_acquire) ? 1u : 0u;
+        state->debug.trigger_pending = 0u;
+        state->debug.trigger_action = 0u;
+        if (state->debug.enabled)
+            fx_z63_debug_log(&state->debug, FX_Z63_LOG_INFO, now_ms(),
+                             "USB debug enabled; Flash/NVM writes prohibited");
+    }
+    return state->debug.enabled != 0u;
+}
+
 static FxResult copy_status(FxZ63PortState *state, FxServiceReply *reply) {
     if (!reply) return FX_ARGUMENT;
     FxZ63DebugBindingStatus status;
@@ -138,6 +153,26 @@ void fx_z63_debug_revoke(FxZ63PortState *state) {
     lock(state);
     disable_locked(state, "Fenestra master switch OFF; debug bridge disabled");
     unlock(state);
+}
+
+/* C2.01 renders no module UI, so the menu's "debug bridge" feature arm is the
+ * explicit ENABLE. The gate arms features only while its master is on; the
+ * master mirror is still stale on the first boot pass, so require the probed
+ * preimage state here instead of fx_z63_ptp_ready(). */
+int fx_z63_debug_arm(FxZ63PortState *state) {
+    if (!state || fx_card_port_boot_aborted()) return 0;
+    lock(state);
+    const int ready = atomic_load_explicit(&state->ptp_ready, memory_order_acquire) != 0u &&
+                      state->debug.preimage_ok && debug_runtime_words_ok();
+    int ok = 0;
+    if (ready) {
+        ok = enable_locked(state);
+    } else {
+        fx_z63_debug_log(&state->debug, FX_Z63_LOG_WARNING, now_ms(),
+                         "USB debug arm refused: PTP not ready");
+    }
+    unlock(state);
+    return ok;
 }
 
 void fx_z63_debug_shutdown(FxZ63PortState *state) {
@@ -455,6 +490,15 @@ static uint32_t diag_build(const FxZ63PortState *state, char *buf, uint32_t cap)
     pos = diag_append_u32(buf, cap, pos, state->fenestra_armed_mask);
     pos = diag_append_str(buf, cap, pos, " preimage=");
     pos = diag_append_u32(buf, cap, pos, state->debug.preimage_ok);
+    pos = diag_append_str(buf, cap, pos, " ptp_ready=");
+    pos = diag_append_u32(buf, cap, pos,
+                          atomic_load_explicit(&state->ptp_ready, memory_order_acquire));
+    pos = diag_append_str(buf, cap, pos, " ptp_enabled=");
+    pos = diag_append_u32(buf, cap, pos,
+                          atomic_load_explicit(&state->ptp.enabled, memory_order_acquire));
+    pos = diag_append_str(buf, cap, pos, " ptp_route=");
+    pos = diag_append_u32(buf, cap, pos,
+                          atomic_load_explicit(&state->ptp_route, memory_order_acquire));
     pos = diag_append_str(buf, cap, pos, " logs=");
     pos = diag_append_u32(buf, cap, pos, state->debug.log_count);
     pos = diag_append_str(buf, cap, pos, "\n");
@@ -817,20 +861,8 @@ FxResult fx_z63_debug_resource(FxZ63PortState *state, uint32_t operation,
             else if (!master_allowed(state)) result = FX_CAPABILITY;
             else if (!fx_z63_ptp_ready() || fx_card_port_boot_aborted())
                 result = FX_INTEGRITY;
-            else {
-                if (!state->debug.enabled) {
-                    fx_ptp_enable(&state->ptp, 1);
-                    state->debug.enabled =
-                        atomic_load_explicit(&state->ptp.enabled,
-                                             memory_order_acquire) ? 1u : 0u;
-                    state->debug.trigger_pending = 0u;
-                    state->debug.trigger_action = 0u;
-                    if (state->debug.enabled)
-                        fx_z63_debug_log(&state->debug, FX_Z63_LOG_INFO, now_ms(),
-                                         "USB debug enabled; Flash/NVM writes prohibited");
-                }
-                result = state->debug.enabled ? copy_status(state, reply) : FX_STATE;
-            }
+            else
+                result = enable_locked(state) ? copy_status(state, reply) : FX_STATE;
         } else if (command == FX_Z63_DEBUG_BIND_DISABLE) {
             if (request->bytes || request->arg[3]) result = FX_ARGUMENT;
             else {

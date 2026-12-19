@@ -650,11 +650,19 @@ int main(void) {
     g_port = &state1;
     g_gate_cfg_present = 0;
     g_hif_opens = 0u;
+    /* Port attach probes PTP before the gate boots, so the saved debug bridge arms. */
+    fx_z63_ptp_init(&state1.ptp);
+    fx_z63_debug_prepare(&state1);
+    fx_z63_ptp_probe(&state1);
 
     /* 1. First boot defaults master ON, enables ZH_CN.HIF, projects Setup rows. */
     assert(fx_z63_fenestra_gate_boot(&state1) == Z63_GATE_OK);
     assert(state1.fenestra_master_on == 1u);
     assert(fx_z63_item51_master(&state1.item51) == 1);
+    /* Bug C: first boot arms the debug bridge and opens the PTP endpoint. */
+    assert(fx_z63_fenestra_feature_allowed(&state1, "debug_bridge") == 1);
+    assert(state1.debug.enabled == 1u);
+    assert(atomic_load(&state1.ptp.enabled) == 1u);
     assert(fx_z63_item51_select_desqueeze(&state1, FX_Z63_DESQ_150) == 1);
     assert(fx_z63_item51_desq_ratio(&state1) == FX_Z63_DESQ_150);
     assert(fx_z63_fenestra_feature_allowed(&state1, "item51.nlog_nr") == 1);
@@ -708,6 +716,25 @@ int main(void) {
     assert(category_row((FxNativeMenu *)focus_page, u"单点 AF 主体叠加") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"WAV 快门声") == 0xffffffffu);
     assert(category_row((FxNativeMenu *)system_page, u"调试桥") != 0xffffffffu);
+    {
+        FxNativeMenu *sys_menu = (FxNativeMenu *)system_page;
+        uint32_t dbg_row = category_row(sys_menu, u"调试桥");
+        assert(dbg_row != 0xffffffffu);
+        /* Menu toggle OFF revokes; ON opens ptp.enabled without the module UI. */
+        assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
+        assert(state1.debug.enabled == 0u && atomic_load(&state1.ptp.enabled) == 0u);
+        assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
+        assert(state1.debug.enabled == 1u && atomic_load(&state1.ptp.enabled) == 1u);
+        /* Fail closed when the PTP preimage is not ready: arm refused + rolled back. */
+        assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
+        atomic_store(&state1.ptp_ready, 0u);
+        assert(row_select_cb(sys_menu, dbg_row)(0) == 0u);
+        assert(!fx_z63_fenestra_feature_allowed(&state1, "debug_bridge"));
+        assert(state1.debug.enabled == 0u && atomic_load(&state1.ptp.enabled) == 0u);
+        atomic_store(&state1.ptp_ready, 1u);
+        assert(row_select_cb(sys_menu, dbg_row)(0) == 1u);
+        assert(state1.debug.enabled == 1u && atomic_load(&state1.ptp.enabled) == 1u);
+    }
     assert(fx_z63_menu_page(2u, FX_Z63_PHOTO_SDR_PAGE) == 0);
 
     FxNativeDescriptor *setup_desc = (FxNativeDescriptor *)(uintptr_t)g_setup_page.descriptor;
@@ -932,10 +959,8 @@ int main(void) {
     FxServiceReply asset_rep = {0};
     assert(fx_z63_assets_resource(FX_RESOURCE_CALL, &asset_req, &asset_rep) == FX_OK);
 
-    /* Arm debug bridge + PTP while Master Switch is ON. */
-    fx_z63_ptp_init(&state1.ptp);
-    fx_z63_debug_prepare(&state1);
-    fx_z63_ptp_probe(&state1);
+    /* Debug bridge and PTP were armed at first boot; the module binding still
+     * attaches and BIND_ENABLE stays idempotent while Master Switch is ON. */
     FxPlatformOwner dbg_owner = {0};
     uint64_t dbg_cookie = 0u;
     FxServiceRequest dbg_req = {0};
@@ -1138,6 +1163,9 @@ int main(void) {
     FxZ63PortState legacy;
     memset(&legacy, 0, sizeof(legacy));
     g_port = &legacy;
+    fx_z63_ptp_init(&legacy.ptp);
+    fx_z63_debug_prepare(&legacy);
+    fx_z63_ptp_probe(&legacy);
     assert(fx_z63_fenestra_gate_boot(&legacy) == Z63_GATE_OK);
     assert(legacy.fenestra_master_on == 0u);
     assert(fx_z63_fenestra_gate_set_master(&legacy, 1) == Z63_GATE_OK);

@@ -18,6 +18,7 @@ extern int fx_card_port_card_mounted(void);
 extern int32_t fx_z63_journal_native_open(const char *, uint32_t, uint32_t);
 extern uint32_t fx_z63_journal_native_write(int32_t, const void *, uint32_t, uint32_t *, void *);
 extern void fx_z63_debug_revoke(FxZ63PortState *) __attribute__((weak));
+extern int fx_z63_debug_arm(FxZ63PortState *) __attribute__((weak));
 extern void fx_z63_prores_master_off(FxZ63PortState *) __attribute__((weak));
 extern uint32_t fx_z63_video_native_get(uint32_t key, uint32_t *value);
 
@@ -114,6 +115,11 @@ static int host_feature_arm(void *ctx, const z63_extension_desc_t *desc)
         atomic_fetch_or_explicit(&port->item51.allowed, FX_Z63_ITEM51_ALLOW_VIEW_ASSIST,
                                  memory_order_release);
         }
+        break;
+    case Z63_FEATURE_DEBUG_BRIDGE:
+        /* No module UI on this Port: arming the feature is the explicit ENABLE. */
+        if (fx_z63_debug_arm && !fx_z63_debug_arm(port))
+            return Z63_GATE_ERR_ARM;
         break;
     default:
         break;
